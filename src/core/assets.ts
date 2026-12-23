@@ -4,9 +4,15 @@ import swordUrl from "../assets/training-sword.png";
 import dummyUrl from "../assets/training-dummy.png";
 import hitUrl from "../assets/wood-hit.wav";
 
+const [characterEIdleUrl] = Object.values(import.meta.glob<string>(
+  "../assets/characters/e/idle.png",
+  { eager: true, query: "?url", import: "default" },
+));
+
 export const textures = {
   room: "training-room",
   player: "trainee",
+  characterEIdle: "character-e-idle",
   sword: "training-sword",
   dummy: "training-dummy",
 } as const;
@@ -16,6 +22,7 @@ export type SoundKey = typeof sounds[keyof typeof sounds];
 
 export function preloadAssets(loader: Phaser.Loader.LoaderPlugin): void {
   loader.image(textures.player, playerUrl);
+  if (characterEIdleUrl) loader.image(textures.characterEIdle, characterEIdleUrl);
   loader.image(textures.sword, swordUrl);
   loader.image(textures.dummy, dummyUrl);
   loader.audio(sounds.woodHit, hitUrl);
