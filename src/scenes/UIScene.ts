@@ -1,0 +1,39 @@
+import Phaser from "phaser";
+import { TrainingHud } from "../ui/TrainingHud";
+import { DebugPanel } from "../ui/DebugPanel";
+import type { GameScene } from "./GameScene";
+import { sceneKeys } from "./sceneKeys";
+
+export class UIScene extends Phaser.Scene {
+  private gameplay!: GameScene;
+  private debug!: DebugPanel;
+
+  constructor() {
+    super(sceneKeys.ui);
+  }
+
+  create({ gameplay }: { gameplay: GameScene }): void {
+    this.gameplay = gameplay;
+    const hud = new TrainingHud(this);
+    this.debug = new DebugPanel(this);
+    hud.showHealth(gameplay.playerHealth);
+
+    const keyboard = this.input.keyboard!;
+    keyboard.addKey("ESC").on("down", () => gameplay.togglePause());
+    keyboard.addKey("R").on("down", () => gameplay.restartTraining());
+    keyboard.addKey("F2").on("down", () => this.debug.toggle());
+    const offHealth = gameplay.gameEvents.on("player:health", (health) => hud.showHealth(health));
+    const offPause = gameplay.gameEvents.on("pause:changed", (paused) => hud.showPaused(paused));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      offHealth();
+      offPause();
+    });
+  }
+
+  update(time: number): void {
+    this.debug.update(
+      time, this.game.loop.actualFps, this.gameplay.player.position,
+      this.gameplay.physics.world.bounds, this.gameplay.collisionBodies,
+    );
+  }
+}

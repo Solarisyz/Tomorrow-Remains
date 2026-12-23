@@ -1,0 +1,27 @@
+{
+  "viewport": { "width": 1280, "height": 720 },
+  "room": {
+    "bounds": { "x": 56, "y": 112, "width": 1168, "height": 492 },
+    "obstacles": [
+      { "x": 237, "y": 354, "width": 84, "height": 62 },
+      { "x": 1043, "y": 354, "width": 84, "height": 62 }
+    ]
+  },
+  "player": {
+    "spawn": { "x": 640, "y": 472 },
+    "moveSpeed": 260,
+    "maxHealth": 100,
+    "body": { "width": 28, "height": 24 },
+    "weaponOffset": 21
+  },
+  "dummy": {
+    "maxHealth": 120,
+    "body": { "width": 34, "height": 30 },
+    "positions": [
+      { "x": 446, "y": 285 },
+      { "x": 640, "y": 250 },
+      { "x": 834, "y": 285 }
+    ]
+  },
+  "audio": { "hitVolume": 0.25 }
+}

@@ -1,0 +1,42 @@
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+export const gameplayActions = ["attack", "weaponSpecial", "dodge", "skill1", "skill2", "skill3"] as const;
+export type GameplayAction = typeof gameplayActions[number];
+
+export interface ButtonState {
+  readonly held: boolean;
+  readonly pressed: boolean;
+  readonly released: boolean;
+}
+
+export interface InputSnapshot {
+  readonly move: Point;
+  readonly pointerWorld: Point | null;
+  readonly aim: Point;
+  readonly buttons: Readonly<Record<GameplayAction, ButtonState>>;
+}
+
+export interface HealthState {
+  readonly current: number;
+  readonly max: number;
+}
+
+export interface DamageRequest {
+  readonly amount: number;
+  readonly sourceId?: string;
+}
+
+export interface DamageResult {
+  readonly applied: number;
+  readonly defeated: boolean;
+  readonly health: HealthState;
+}
+
+export interface Damageable {
+  readonly id: string;
+  readonly health: HealthState;
+  takeDamage(request: DamageRequest): DamageResult;
+}
