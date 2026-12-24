@@ -1,4 +1,7 @@
 import Phaser from "phaser";
+import { CombatFeedback } from "../combat/CombatFeedback";
+import { CombatController } from "../combat/CombatController";
+import { combatConfig } from "../config/combat";
 import config from "../config/game.json";
 import type { HealthState, InputSnapshot } from "../core/contracts";
 import { AudioManager } from "../core/AudioManager";
@@ -12,6 +15,9 @@ import { WeaponMount } from "../weapons/WeaponMount";
 import { sceneKeys } from "./sceneKeys";
 
 export class GameScene extends Phaser.Scene {
+  private feedback!: CombatFeedback;
+  lastHit?: { damage: number; name: string };
+  combat!: CombatController;
   gameEvents!: GameEvents;
   player!: PlaceholderPlayer;
   weapon!: WeaponMount;
@@ -30,6 +36,9 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     this.paused = false;
     this.playerHealth = { current: config.player.maxHealth, max: config.player.maxHealth };
+    this.lastHit = undefined;
+    this.feedback = new CombatFeedback(this);
+    this.combat = new CombatController();
     this.gameEvents = new GameEvents();
     const room = new TrainingRoom(this);
     this.player = new PlaceholderPlayer(this);
@@ -41,12 +50,24 @@ export class GameScene extends Phaser.Scene {
     this.collisionBodies = [this.player.body, ...solids.map(({ body }) => body as Phaser.Physics.Arcade.StaticBody)];
 
     const audio = new AudioManager(this);
-    const offHit = this.gameEvents.on("target:damaged", () => audio.play(sounds.woodHit, config.audio.hitVolume));
-    this.inputManager = new InputManager(this);
+    const offHit = this.gameEvents.on("target:damaged", ({ targetId, result }) => {
+      audio.play(sounds.woodHit, config.audio.hitVolume);
+      const target = this.targets.find((item) => item.id === targetId);
+      this.lastHit = { damage: result.applied, name: this.combat.attack?.displayName ?? "—" };
+      if (target) this.feedback.hit(target.position, result.applied, this.combat.comboIndex === 3);
+    });
+    this.inputManager = new InputManager(this, true);
+    const freeze = () => {
+      if (!this.paused) this.togglePause();
+    };
+    this.game.events.on(Phaser.Core.Events.BLUR, freeze);
+    this.game.events.on(Phaser.Core.Events.HIDDEN, freeze);
     this.inputSnapshot = this.inputManager.sample(this.player.position);
-    this.syncVisuals();
+    this.feedback.update(0, this.combat, this.player, this.weapon);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.BLUR, freeze);
+      this.game.events.off(Phaser.Core.Events.HIDDEN, freeze);
       offHit();
       this.inputManager.destroy();
       audio.destroy();
@@ -54,10 +75,24 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch(sceneKeys.ui, { gameplay: this });
   }
 
-  update(): void {
+  update(_time: number, delta: number): void {
     this.inputSnapshot = this.inputManager.sample(this.player.position);
-    this.player.move(this.inputSnapshot);
-    this.syncVisuals();
+    const dt = Math.min(delta / 1000, combatConfig.maxDelta);
+    for (const target of this.targets) target.update(dt);
+    // 闪避期间按实际物理步进计时，避免高刷新率下多走或少走一步。
+    const world = this.physics.world;
+    const combatDt = this.combat.dodgeDirection ? world.stepsLastFrame / world.fps : dt;
+    this.combat.update(combatDt, this.inputSnapshot, this.player.position, this.targets);
+    const dodge = this.combat.dodgeDirection;
+    this.player.move(this.inputSnapshot, dodge ?? this.combat.facing, dodge, !!this.combat.attack);
+    this.feedback.update(dt, this.combat, this.player, this.weapon);
+  }
+
+  resetTargets(): void {
+    if (this.paused) return;
+    this.targets.forEach((target) => target.reset());
+    this.lastHit = undefined;
+    this.feedback.reset();
   }
 
   setPlayerHealth(health: HealthState): void {
@@ -70,7 +105,14 @@ export class GameScene extends Phaser.Scene {
     this.inputManager.reset();
     this.player.body.setVelocity(0);
     if (this.paused) this.scene.pause();
-    else this.scene.resume();
+    else {
+      const direction = this.combat.dodgeDirection;
+      if (direction) {
+        const speed = config.player.moveSpeed * combatConfig.dodgeSpeedMultiplier;
+        this.player.body.setVelocity(direction.x * speed, direction.y * speed);
+      }
+      this.scene.resume();
+    }
     this.gameEvents.emit("pause:changed", this.paused);
   }
 
@@ -79,9 +121,4 @@ export class GameScene extends Phaser.Scene {
     this.scene.restart();
   }
 
-  private syncVisuals(): void {
-    const { aim } = this.inputSnapshot;
-    this.player.syncVisual(aim);
-    this.weapon.update(this.player.position, aim, this.player.weaponGrip);
-  }
 }

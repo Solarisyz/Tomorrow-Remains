@@ -29,7 +29,7 @@ export class MenuScene extends Phaser.Scene {
     this.add.rectangle(249, 481, 408, 126, 0x192f48).setStrokeStyle(1, palette.line);
     label(this, 63, 428, "自由练习", 14, palette.gold, true);
     label(this, 62, 451, "训练营", 28, palette.text, true);
-    label(this, 63, 497, "移动、瞄准与木桩", 15, palette.muted);
+    label(this, 63, 497, "长剑三连击与闪避取消", 15, palette.muted);
     button(this, 370, 484, 128, "进入训练", () => this.scene.start(sceneKeys.game));
 
     button(this, 127, 601, 164, "播放第一章序幕", () => this.scene.start(sceneKeys.story));

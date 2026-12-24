@@ -24,19 +24,29 @@
 | 帧序 | 从左到右先读上行再读下行。右、右下、下、左下、左、左上、上、右上 |
 | 脚底支点 | 每格 `(256, 462)`，游戏内对齐阴影中心 |
 | 游戏显示 | 画布显示为 116 × 116 px，可见人物约 96 px 高 |
-| 长剑挂点 | 每格手心单独定位，坐标见 [PlaceholderPlayer.ts](../src/player/PlaceholderPlayer.ts) |
+| 长剑挂点 | 待机、跑步帧取右手，坐标与朝向映射见 [CharacterEHands.ts](../src/player/CharacterEHands.ts)；攻击帧取 [AttackPose.ts](../src/player/AttackPose.ts) 的逐帧合握点 |
 
 八向图由 OpenAI 内置图像生成工具依据已确认的右下待机帧和原角色参考包生成。各方向独立绘制，导出时等比缩放并对齐脚底。左下帧的斜挎包位置仍与部分朝向有差异。参考包的发布许可及署名要求待核实，投递前按占位素材处理。
 
 [跑步图](../src/assets/characters/e/run.png) 使用资源键 `character-e-run`，由 OpenAI 内置图像生成工具参考八向待机图绘制，选取跨步、支撑和蹬地姿势，逐帧对齐后导出。图像为 1536 × 1280 RGBA PNG，每格 256 × 256 px，脚底支点为 `(128, 224)`。每行六帧，依次对应右、右下、下、上、右上。左侧三个方向镜像对应行，斜挎包和服饰细节随之翻边。
 
-跑步图缺失时沿用八向待机帧。八向待机图缺失时回退到 [idle.png](../src/assets/characters/e/idle.png) 单帧，并随瞄准镜像。两种待机图都缺失时使用 `trainee`。
+朝右待机取自然下垂的右手，朝右跑步六帧取后摆的右拳。跑步第 0 行由朝右原图和朝左镜像图共用，因此只覆盖朝右的挂点，朝左镜像及其它方向沿用原握点。
+
+跑步图缺失时沿用八向待机帧。八向待机图缺失时回退到 [idle.png](../src/assets/characters/e/idle.png) 单帧，并随角色朝向镜像。两种待机图都缺失时使用 `trainee`。
+
+[攻击图](../src/assets/characters/e/attack.png) 使用资源键 `character-e-attack`，由 OpenAI 内置图像生成工具参考角色 E 跑步图生成。1374 × 1145 透明 PNG，五行方向与跑步图相同，六列依次为拧身、前伸、低蹲、上挑、举剑、下劈。现在仅用于侧面及斜向。裁切范围、脚底与握点见 [AttackPose.ts](../src/player/AttackPose.ts)。左向镜像显示，斜挎包随之翻边。沿用参考包的占位状态，投递前核对许可及署名。
+
+[闪避图](../src/assets/characters/e/dodge.png) 使用资源键 `character-e-dodge`。由 OpenAI 内置图像生成工具参考项目提供的 [角色 E 低身冲刺姿势](../art/reference/character-e/03_poses_parry.png) 生成。1122 × 1402 透明 PNG，五行方向与跑步图相同，四列依次为下蹲、前冲、腾步和落地。裁切和脚底位置见 [DodgePose.ts](../src/player/DodgePose.ts)。左向镜像时挎包随之翻边。参考素材许可与署名待核实，投递前按占位处理。
+
+[正背面攻击图](../src/assets/characters/e/vertical-attack.png) 使用资源键 `character-e-vertical-attack`，由 OpenAI 内置图像生成工具参考上述攻击图生成。1774 × 887 透明 PNG，第一行面向下，第二行面向上。每行六个姿势，握点与裁切见 [AttackPose.ts](../src/player/AttackPose.ts)。沿用原参考包的占位状态，投递前核对许可和署名。
 
 ## 通用长剑
 
 [科技长剑](../src/assets/weapons/arc-sword.png) 由 OpenAI 内置图像生成工具原创绘制，使用银白刃面、青色能量槽和黑色握柄。108 × 40 RGBA PNG，剑尖朝 +X，沿用资源键 `training-sword`。通用挂点以握柄中心为原点，尺寸与旋转见 [WeaponMount.ts](../src/weapons/WeaponMount.ts)。投递前核对生成素材许可。
 
 ## 训练场占位素材
+
+训练营剑光、下劈冲击环与飘字由项目内 [CombatFeedback](../src/combat/CombatFeedback.ts) 使用 Phaser Graphics 和 Text 实时绘制，复用现有角色、剑和木桩，无新增外部素材。
 
 下列占位资源由项目代码或程序生成。
 

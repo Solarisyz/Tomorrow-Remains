@@ -1,19 +1,19 @@
 import Phaser from "phaser";
+import type { CombatTarget } from "../combat/CombatTypes";
 import {
   gardenCellAt, gardenCenter, gardenGrid, gardenObstacles, gardenWalkable, isGardenObstacle,
   type Cell, type GardenObstacleKind,
 } from "../config/skyGarden";
 import { textures } from "../core/assets";
-import type { DamageRequest, Point } from "../core/contracts";
+import type { DamageRequest, DamageResult, Point } from "../core/contracts";
 import { Health } from "../core/Health";
 
 const adjacent: readonly Cell[] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const { x, y, tileWidth: w, tileHeight: h } = gardenGrid;
-type Obstacle = {
+type Obstacle = CombatTarget & {
   cell: Cell;
   kind: GardenObstacleKind;
-  position: Point;
-  health: Health;
+  hp: Health;
   wall: Phaser.GameObjects.Zone;
   sprite: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Ellipse;
@@ -99,43 +99,51 @@ export class SkyGardenMap {
       .setOrigin(0.5, 1).setDisplaySize(width, height).setDepth(-4);
     const shadow = this.scene.add.ellipse(position.x + 4, position.y + 15, width, 22, 0x2f4e79, 0.26)
       .setDepth(-5);
-    this.obstacles.add({ cell, kind, position, health: new Health(hp), wall, sprite, shadow });
+    const health = new Health(hp);
+    const obstacle: Obstacle = {
+      id: `obstacle-${cell[0]}-${cell[1]}`, cell, kind, position, hp: health, wall, sprite, shadow,
+      get health() { return health.state; },
+      takeDamage: (damage) => this.damageObstacle(obstacle, damage),
+    };
+    this.obstacles.add(obstacle);
   }
 
-  damageObstacles(origin: Point, inArc: (position: Point) => boolean, damage: DamageRequest): void {
-    const hit = [...this.obstacles].filter(obstacle => inArc(obstacle.position)
-      && this.lineClear(origin, obstacle.position, 0, obstacle.cell));
-    for (const obstacle of hit) {
-      const result = obstacle.health.takeDamage(damage);
-      if (!result.defeated) {
-        obstacle.sprite.setTintFill(0xffefc8);
-        this.scene.tweens.add({
-          targets: obstacle.sprite, x: obstacle.position.x + 3, duration: 50, yoyo: true,
-          onComplete: () => obstacle.sprite.clearTint(),
-        });
-        continue;
-      }
+  visibleObstacles(origin: Point): CombatTarget[] {
+    return [...this.obstacles].filter(obstacle => this.lineClear(origin, obstacle.position, 0, obstacle.cell));
+  }
 
-      const [column, row] = obstacle.cell;
-      const line = this.tiles[row];
-      this.tiles[row] = line.slice(0, column) + "." + line.slice(column + 1);
-      this.goal = -1;
-      this.obstacles.delete(obstacle);
-      this.walls.remove(obstacle.wall, true, true);
-      obstacle.sprite.destroy();
-      obstacle.shadow.destroy();
-
-      const { x: px, y: py } = obstacle.position;
-      const color = gardenObstacles[obstacle.kind].color;
-      const debris = this.scene.add.graphics({ x: px, y: py }).setDepth(4);
-      for (let i = 0; i < 8; i++) {
-        const angle = i * Math.PI / 4;
-        const distance = 12 + i % 3 * 5;
-        debris.fillStyle(i % 2 === 0 ? color : 0xfff5d9)
-          .fillPoints(diamond(Math.cos(angle) * distance, Math.sin(angle) * distance, 5, 3), true);
-      }
-      this.scene.tweens.add({ targets: debris, alpha: 0, scale: 1.85, angle: 26, duration: 340, onComplete: () => debris.destroy() });
+  private damageObstacle(obstacle: Obstacle, damage: DamageRequest): DamageResult {
+    const result = obstacle.hp.takeDamage(damage);
+    if (result.applied === 0) return result;
+    if (!result.defeated) {
+      obstacle.sprite.setTintFill(0xffefc8);
+      this.scene.tweens.add({
+        targets: obstacle.sprite, x: obstacle.position.x + 3, duration: 50, yoyo: true,
+        onComplete: () => obstacle.sprite.clearTint(),
+      });
+      return result;
     }
+
+    const [column, row] = obstacle.cell;
+    const line = this.tiles[row];
+    this.tiles[row] = line.slice(0, column) + "." + line.slice(column + 1);
+    this.goal = -1;
+    this.obstacles.delete(obstacle);
+    this.walls.remove(obstacle.wall, true, true);
+    obstacle.sprite.destroy();
+    obstacle.shadow.destroy();
+
+    const { x: px, y: py } = obstacle.position;
+    const color = gardenObstacles[obstacle.kind].color;
+    const debris = this.scene.add.graphics({ x: px, y: py }).setDepth(4);
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      const distance = 12 + i % 3 * 5;
+      debris.fillStyle(i % 2 === 0 ? color : 0xfff5d9)
+        .fillPoints(diamond(Math.cos(angle) * distance, Math.sin(angle) * distance, 5, 3), true);
+    }
+    this.scene.tweens.add({ targets: debris, alpha: 0, scale: 1.85, angle: 26, duration: 340, onComplete: () => debris.destroy() });
+    return result;
   }
 
   private drawPoolTile(

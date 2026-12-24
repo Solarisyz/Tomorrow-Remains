@@ -5,17 +5,27 @@ export function normalize(x: number, y: number, fallback: Point = { x: 0, y: 0 }
   return length > 0 ? { x: x / length, y: y / length } : fallback;
 }
 
+export const initialFacing: Point = { x: 0, y: -1 };
+
+export function movementFacing(move: Point, previous: Point): Point {
+  return move.x !== 0 || move.y !== 0 ? move : previous;
+}
+
 export class ActionButtons {
-  private readonly held = new Set<GameplayAction>();
+  private readonly held = new Map<GameplayAction, Set<string>>();
   private readonly pressed = new Set<GameplayAction>();
   private readonly released = new Set<GameplayAction>();
 
-  set(action: GameplayAction, down: boolean): void {
-    if (down === this.held.has(action)) return;
+  set(action: GameplayAction, down: boolean, source: string = action): void {
+    const sources = this.held.get(action) ?? new Set<string>();
+    if (down === sources.has(source)) return;
     if (down) {
-      this.held.add(action);
+      sources.add(source);
+      this.held.set(action, sources);
       this.pressed.add(action);
     } else {
+      sources.delete(source);
+      if (sources.size) return;
       this.held.delete(action);
       this.released.add(action);
     }

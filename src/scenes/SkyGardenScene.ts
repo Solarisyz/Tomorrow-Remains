@@ -1,12 +1,15 @@
 import Phaser from "phaser";
 import skyGardenCombatUrl from "../assets/audio/battle/sky-garden-combat.mp3";
+import { CombatController } from "../combat/CombatController";
+import { CombatFeedback } from "../combat/CombatFeedback";
+import { combatConfig } from "../config/combat";
 import gameConfig from "../config/game.json";
 import {
   gardenCameraLagMs, gardenCenter, gardenCombat as rules, gardenGroupWakeRange, skyGardenMaps,
 } from "../config/skyGarden";
 import { sounds } from "../core/assets";
 import { AudioManager } from "../core/AudioManager";
-import type { InputSnapshot, Point } from "../core/contracts";
+import type { Point } from "../core/contracts";
 import { Health } from "../core/Health";
 import { InputManager } from "../core/InputManager";
 import { restartKey } from "../core/keyBindings";
@@ -31,16 +34,12 @@ export class SkyGardenScene extends Phaser.Scene {
   private leaving = false;
   private tutorial = 0;
   private captionUntil = 0;
-  private dodgeUntil = 0;
-  private nextDodge = 0;
   private protectedUntil = 0;
-  private strikeAt = 0;
-  private nextStrike = 0;
-  private strikeAngle = 0;
-  private dashDirection: Point = { x: 1, y: 0 };
   private monsters: GardenMonster[] = [];
   private readonly awakeGroups = new Set<number>();
   private player!: PlaceholderPlayer;
+  private combat!: CombatController;
+  private feedback!: CombatFeedback;
   private health!: Health;
   private weapon!: WeaponMount;
   private map!: SkyGardenMap;
@@ -72,7 +71,7 @@ export class SkyGardenScene extends Phaser.Scene {
     this.leaving = false;
     this.tutorial = 0;
     this.captionUntil = 0;
-    this.dodgeUntil = this.nextDodge = this.protectedUntil = this.strikeAt = this.nextStrike = 0;
+    this.protectedUntil = 0;
     this.monsters = [];
     this.awakeGroups.clear();
     const { name, tiles, entry } = this.stageMap;
@@ -97,14 +96,16 @@ export class SkyGardenScene extends Phaser.Scene {
     this.hud = new SkyGardenHud(this, name, this.stage + 1, skyGardenMaps.length);
     this.hud.setHealth(this.health.state);
     this.controls = new InputManager(this);
+    this.combat = new CombatController();
+    this.feedback = new CombatFeedback(this);
     this.input.keyboard?.on("keydown-ESC", this.togglePause, this)
       .on(`keydown-${restartKey}`, this.restart, this).on("keydown-M", this.menu, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this);
-    this.syncPlayer(this.controls.sample(this.player.position));
+    this.feedback.update(0, this.combat, this.player, this.weapon);
     this.startWarning(this.stage === 0 ? rules.firstWarningMs : rules.spawnWarningMs);
     this.cameras.main.fadeIn(300, 27, 66, 94);
     if (this.stage === 0) {
-      this.hud.setPrompt("W A S D 移动   ·   鼠标瞄准   ·   左键挥剑   ·   Space 闪避");
+      this.hud.setPrompt("W A S D 移动与转向   ·   左键向前挥剑   ·   Space / Shift 闪避");
       this.showCaption(skyGardenDialogue.entry, 4700);
     } else if (this.stageMap.waves[0].length > 1) {
       this.hud.setPrompt("沿泳池调查左上、右上和中右下的三处敌群");
@@ -120,8 +121,7 @@ export class SkyGardenScene extends Phaser.Scene {
     }
     if (this.phase === "reward" || this.phase === "failed" || this.phase === "complete") return;
     this.centerCamera(1 - Math.exp(-delta / gardenCameraLagMs));
-    const input = this.controls.sample(this.player.position);
-    this.updatePlayer(input);
+    this.updatePlayer(Math.min(delta / 1000, combatConfig.maxDelta));
     this.updateTutorial();
     this.grounds.clear();
     this.drawExit();
@@ -165,91 +165,40 @@ export class SkyGardenScene extends Phaser.Scene {
       Phaser.Math.Linear(camera.scrollY, top, progress));
   }
 
-  private updatePlayer(input: InputSnapshot): void {
-    const now = this.timeMs;
-    if (input.buttons.dodge.pressed && now >= this.nextDodge) {
-      const { x, y } = input.move;
-      this.dashDirection = x || y ? input.move : input.aim;
-      this.dodgeUntil = now + rules.dodgeDurationMs;
-      this.nextDodge = now + rules.dodgeCooldownMs;
-      if (this.strikeAt) {
-        this.strikeAt = 0;
-        this.nextStrike = this.dodgeUntil;
-      }
-    }
-    const dashing = now < this.dodgeUntil;
-    this.player.move(dashing ? { ...input, move: this.dashDirection } : input);
-    if (dashing) {
-      this.player.body.setVelocity(this.dashDirection.x * rules.dodgeSpeed, this.dashDirection.y * rules.dodgeSpeed);
-    } else if ((input.buttons.attack.held || input.buttons.attack.pressed) && now >= this.nextStrike) {
-      this.strikeAngle = Math.atan2(input.aim.y, input.aim.x);
-      this.strikeAt = now + rules.swordWindupMs;
-      this.nextStrike = now + rules.swordCycleMs;
-    }
-    this.syncPlayer(input);
-    if (this.strikeAt && now >= this.strikeAt) {
-      this.strikeAt = 0;
-      this.strike();
-    }
-    this.hud.setDodge(Phaser.Math.Clamp(1 - (this.nextDodge - now) / rules.dodgeCooldownMs, 0, 1));
-  }
-
-  private syncPlayer(input: InputSnapshot): void {
+  private updatePlayer(dt: number): void {
     const origin = this.player.position;
-    this.player.syncVisual(input.aim);
-    if (this.timeMs < this.dodgeUntil) this.player.sprite.setAlpha(0.56);
-    else this.player.sprite.setAlpha(this.timeMs < this.protectedUntil && Math.floor(this.timeMs / 65) % 2 ? 0.64 : 1);
-    this.weapon.update(origin, input.aim, this.player.weaponGrip);
-    if (this.strikeAt) this.weapon.sprite.setRotation(this.strikeAngle - 0.62);
-    else if (this.nextStrike - this.timeMs > rules.swordCycleMs - rules.swordWindupMs - 120) {
-      this.weapon.sprite.setRotation(this.strikeAngle + 0.53);
+    const input = this.controls.sample();
+    const world = this.physics.world;
+    const combatDt = this.combat.dodgeDirection ? world.stepsLastFrame / world.fps : dt;
+    const targets = this.combat.attack ? [
+      ...this.monsters.filter(target => this.map.lineClear(origin, target.position)),
+      ...this.map.visibleObstacles(origin),
+    ] : [];
+    this.combat.update(combatDt, input, origin, targets);
+    const { dodgeDirection, facing, attack } = this.combat;
+    this.player.move(input, dodgeDirection ?? facing, dodgeDirection, !!attack);
+    this.feedback.update(dt, this.combat, this.player, this.weapon);
+    if (!this.combat.isInvulnerable && this.timeMs < this.protectedUntil) {
+      this.player.sprite.setAlpha(Math.floor(this.timeMs / 65) % 2 ? 0.64 : 1);
     }
+    this.hud.setDodge(dodgeDirection ? this.combat.elapsed / combatConfig.dodgeDuration
+      : Number(!attack || this.combat.canCancel));
+    if (targets.length === 0 || this.monsters.length === 0) return;
+    const count = this.monsters.length;
+    this.monsters = this.monsters.filter(monster => {
+      if (monster.health.current > 0) return true;
+      monster.destroy();
+      return false;
+    });
+    if (count !== this.monsters.length) this.showCount(this.monsters.length);
   }
 
-  private strike(): void {
-    const origin = this.player.position;
-    const { swordReach, swordHalfAngle, swordDamage } = rules;
-    const damage = { amount: swordDamage, sourceId: "sky-garden-sword" };
-    const swing = this.add.graphics().setDepth(4);
-    swing.lineStyle(12, 0x1aaee1, 0.65).beginPath()
-      .arc(origin.x, origin.y, swordReach - 12, this.strikeAngle - swordHalfAngle, this.strikeAngle + swordHalfAngle)
-      .strokePath();
-    swing.lineStyle(4, 0xe6ffff, 1).beginPath()
-      .arc(origin.x, origin.y, swordReach - 7, this.strikeAngle - swordHalfAngle, this.strikeAngle + swordHalfAngle)
-      .strokePath();
-    this.tweens.add({ targets: swing, alpha: 0, duration: 145, onComplete: () => swing.destroy() });
-    const remaining: GardenMonster[] = [];
-    for (const monster of this.monsters) {
-      const { x, y } = monster.position;
-      if (this.inSwordRange(origin, monster.position)
-        && this.map.lineClear(origin, monster.position)) {
-        const { defeated } = monster.takeDamage(damage);
-        const sparks = this.add.graphics().setDepth(7);
-        sparks.lineStyle(3, 0xfff0ac).lineBetween(x - 13, y - 17, x + 5, y - 33);
-        sparks.lineStyle(2, 0xd2fcff).lineBetween(x + 5, y - 12, x + 15, y - 19);
-        this.tweens.add({ targets: sparks, alpha: 0, duration: 185, onComplete: () => sparks.destroy() });
-        if (defeated) {
-          monster.destroy();
-          continue;
-        }
-      }
-      remaining.push(monster);
-    }
-    if (remaining.length !== this.monsters.length && this.phase === "combat") this.showCount(remaining.length);
-    this.monsters = remaining;
-    this.map.damageObstacles(origin, position => this.inSwordRange(origin, position), damage);
-  }
-
-  private inSwordRange(origin: Point, target: Point): boolean {
-    const dx = target.x - origin.x;
-    const dy = target.y - origin.y;
-    const distance = Math.hypot(dx, dy);
-    const angle = Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - this.strikeAngle);
-    return distance <= rules.swordReach && (distance <= 25 || Math.abs(angle) <= rules.swordHalfAngle);
-  }
+  private readonly onEnemyHit = (position: Point, amount: number): void => {
+    this.feedback.hit(position, amount, this.combat.comboIndex === 3);
+  };
 
   private readonly hurtPlayer = (damage: number): void => {
-    if (this.timeMs < this.dodgeUntil || this.timeMs < this.protectedUntil) return;
+    if (this.combat.isInvulnerable || this.timeMs < this.protectedUntil) return;
     this.protectedUntil = this.timeMs + rules.hitProtectionMs;
     this.hud.setHealth(this.health.takeDamage({ amount: damage }).health);
   };
@@ -276,7 +225,7 @@ export class SkyGardenScene extends Phaser.Scene {
     if (groups.length === 1) this.awakeGroups.add(0);
     this.monsters = groups.flatMap((spawns, group) => spawns.map(([kind, c, r], index) => {
       const at = gardenCenter([c, r]);
-      const enemy = new GardenMonster(this, `${this.wave}-${group}-${index}`, kind, at, index, this.timeMs, group);
+      const enemy = new GardenMonster(this, `${this.wave}-${group}-${index}`, kind, at, index, this.timeMs, group, this.onEnemyHit);
       this.monstersGroup.add(enemy.collider);
       return enemy;
     }));
@@ -297,10 +246,7 @@ export class SkyGardenScene extends Phaser.Scene {
     }
     this.phase = "reward";
     this.fadeBattleMusic();
-    this.player.body.stop();
-    this.controls.reset();
-    this.strikeAt = this.dodgeUntil = 0;
-    this.syncPlayer(this.controls.sample(this.player.position));
+    this.stopPlayerCombat();
     this.hud.setStatus("区域已清空");
     this.hud.setPrompt("");
     if (this.stage === 0) this.showCaption(skyGardenDialogue.echo, 4300);
@@ -333,7 +279,7 @@ export class SkyGardenScene extends Phaser.Scene {
       this.hud.setPrompt("晶爪兽会沿红线冲刺   ·   横移或按 Space 闪避");
     } else if (this.tutorial === 0 && this.timeMs >= 5400) {
       this.tutorial = 1;
-      this.hud.setPrompt("靠近浮游体，朝它挥剑   ·   离开橙色预警圈");
+      this.hud.setPrompt("面朝异种，逐次点击左键连击   ·   离开橙色预警圈");
     }
   }
 
@@ -359,12 +305,23 @@ export class SkyGardenScene extends Phaser.Scene {
   private finish(success: boolean): void {
     this.phase = success ? "complete" : "failed";
     this.fadeBattleMusic();
-    this.controls.reset();
+    this.stopPlayerCombat();
     this.physics.world.pause();
     this.grounds.clear();
     this.hud.setPrompt("");
     this.hud.setStatus(success ? "数据已上传" : "出勤中止");
     this.hud.showResult(success, this.restart, this.menu);
+  }
+
+  private stopPlayerCombat(): void {
+    const { facing } = this.combat;
+    this.controls.reset();
+    this.combat = new CombatController();
+    this.combat.facing = facing;
+    this.player.move(this.controls.sample(), facing);
+    this.feedback.reset();
+    this.feedback.update(0, this.combat, this.player, this.weapon);
+    this.hud.setDodge(1);
   }
 
   private fadeBattleMusic(): void {
@@ -389,6 +346,11 @@ export class SkyGardenScene extends Phaser.Scene {
     } else {
       this.battleMusic?.resume();
       this.hud.closeModal();
+      if (this.combat.dodgeDirection) {
+        const { x, y } = this.combat.dodgeDirection;
+        const speed = gameConfig.player.moveSpeed * combatConfig.dodgeSpeedMultiplier;
+        this.player.body.setVelocity(x * speed, y * speed);
+      }
       this.physics.world.resume();
       this.tweens.resumeAll();
     }

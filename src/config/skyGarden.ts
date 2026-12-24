@@ -17,14 +17,6 @@ export function isGardenObstacle(tile: string): tile is GardenObstacleKind {
 
 export const gardenCombat = {
   health: 120,
-  swordDamage: 32,
-  swordReach: 112,
-  swordHalfAngle: Math.PI * 0.38,
-  swordWindupMs: 100,
-  swordCycleMs: 380,
-  dodgeSpeed: 650,
-  dodgeDurationMs: 175,
-  dodgeCooldownMs: 850,
   hitProtectionMs: 520,
   spawnWarningMs: 950,
   firstWarningMs: 2200,

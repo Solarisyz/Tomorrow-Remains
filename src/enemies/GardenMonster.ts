@@ -1,14 +1,15 @@
 import Phaser from "phaser";
+import type { CombatTarget } from "../combat/CombatTypes";
 import { gardenLungeReach, gardenLungeSpeed, gardenMonsters, type GardenMonsterKind } from "../config/skyGarden";
 import { textures } from "../core/assets";
-import type { Damageable, DamageRequest, DamageResult, Point } from "../core/contracts";
+import type { DamageRequest, DamageResult, Point } from "../core/contracts";
 import { Health } from "../core/Health";
 import { normalize } from "../core/inputState";
 import type { SkyGardenMap } from "../levels/SkyGardenMap";
 
 type Mode = "hunt" | "warning" | "lunge" | "recover";
 
-export class GardenMonster implements Damageable {
+export class GardenMonster implements CombatTarget {
   readonly collider: Phaser.GameObjects.Zone;
   private readonly body: Phaser.Physics.Arcade.Body;
   private readonly hp: Health;
@@ -35,6 +36,7 @@ export class GardenMonster implements Damageable {
     private readonly phase: number,
     time: number,
     readonly group: number,
+    private readonly onHit: (position: Point, amount: number) => void,
   ) {
     this.spec = gardenMonsters[kind];
     this.hp = new Health(this.spec.hp);
@@ -59,7 +61,10 @@ export class GardenMonster implements Damageable {
 
   takeDamage(request: DamageRequest): DamageResult {
     const result = this.hp.takeDamage(request);
-    if (result.applied > 0) this.flashUntil = this.time + 105;
+    if (result.applied > 0) {
+      this.flashUntil = this.time + 105;
+      this.onHit(this.position, result.applied);
+    }
     return result;
   }
 

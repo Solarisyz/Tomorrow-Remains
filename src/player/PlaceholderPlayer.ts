@@ -1,7 +1,11 @@
 import type Phaser from "phaser";
+import { combatConfig } from "../config/combat";
 import config from "../config/game.json";
 import { characterEFrameSize, runFrameSize, textures } from "../core/assets";
 import type { InputSnapshot, Point } from "../core/contracts";
+import { attackFrame, type AttackPose } from "./AttackPose";
+import { characterEHand, characterERunFrameCount, characterERunRows } from "./CharacterEHands";
+import { dodgeFrame } from "./DodgePose";
 import { RunCycle } from "./RunCycle";
 
 const player = config.player;
@@ -9,24 +13,9 @@ const footOffset = 8;
 // 角色 E 的脚底支点和持剑手心，单位为原图像素。
 const idle = { size: 256, displaySize: 100, footX: 128, footY: 230, hand: { x: 180, y: 147 } };
 const idle8 = { size: characterEFrameSize, displaySize: 116, footX: 256, footY: 462 };
-// 顺时针排列，从屏幕右侧开始。手心坐标相对于每格左上角。
-const idle8Hands: readonly Point[] = [
-  { x: 311, y: 264 }, { x: 355, y: 292 }, { x: 152, y: 287 }, { x: 169, y: 269 },
-  { x: 190, y: 249 }, { x: 135, y: 269 }, { x: 359, y: 266 }, { x: 383, y: 268 },
-];
-const directionCount = idle8Hands.length;
+const directionCount = 8;
 const directionAngle = 2 * Math.PI / directionCount;
-const southeastFrame = 1;
 const run = { size: runFrameSize, displaySize: 116, footX: 128, footY: 224 };
-// 跑步图从上到下为右、右下、下、上、右上。左侧三个方向镜像对应行。
-const runRows = [0, 1, 2, 1, 0, 4, 3, 4];
-const runHands: readonly Point[][] = [
-  [{ x: 192, y: 91 }, { x: 178, y: 114 }, { x: 196, y: 89 }, { x: 194, y: 87 }, { x: 188, y: 95 }, { x: 186, y: 91 }],
-  [{ x: 185, y: 108 }, { x: 172, y: 119 }, { x: 170, y: 107 }, { x: 170, y: 111 }, { x: 173, y: 116 }, { x: 173, y: 95 }],
-  [{ x: 117, y: 108 }, { x: 113, y: 116 }, { x: 97, y: 101 }, { x: 99, y: 99 }, { x: 96, y: 104 }, { x: 116, y: 99 }],
-  [{ x: 160, y: 62 }, { x: 156, y: 78 }, { x: 155, y: 50 }, { x: 156, y: 60 }, { x: 155, y: 78 }, { x: 160, y: 52 }],
-  [{ x: 186, y: 72 }, { x: 178, y: 84 }, { x: 172, y: 54 }, { x: 183, y: 63 }, { x: 166, y: 61 }, { x: 184, y: 63 }],
-];
 
 export class PlaceholderPlayer {
   readonly collider: Phaser.GameObjects.Zone;
@@ -36,7 +25,7 @@ export class PlaceholderPlayer {
   private readonly spriteOffsetY: number;
   private readonly hasEightDirections: boolean;
   private readonly hasRun: boolean;
-  private facingFrame = southeastFrame;
+  private facingFrame = 6; // 八向图的正上方
   private readonly cycle = new RunCycle();
   private moving = false;
   private hand?: Point;
@@ -58,7 +47,7 @@ export class PlaceholderPlayer {
     ).setDepth(2);
     if (texture !== textures.player) {
       const layout = this.hasEightDirections ? idle8 : idle;
-      this.hand = this.hasEightDirections ? idle8Hands[this.facingFrame] : idle.hand;
+      this.hand = this.hasEightDirections ? characterEHand(this.facingFrame) : idle.hand;
       this.sprite.setOrigin(layout.footX / layout.size, layout.footY / layout.size)
         .setDisplaySize(layout.displaySize, layout.displaySize);
     }
@@ -78,17 +67,20 @@ export class PlaceholderPlayer {
     };
   }
 
-  move(input: InputSnapshot): void {
-    const { x, y } = input.move;
-    this.body.setVelocity(x * player.moveSpeed, y * player.moveSpeed);
+  move(input: InputSnapshot, facing = input.aim, dodge?: Point, attacking = false): void {
+    const { x, y } = dodge ?? input.move;
+    const multiplier = dodge ? combatConfig.dodgeSpeedMultiplier
+      : attacking ? combatConfig.attackMoveSpeedMultiplier : 1;
+    const speed = player.moveSpeed * multiplier;
+    this.body.setVelocity(x * speed, y * speed);
     this.moving = x !== 0 || y !== 0;
-    if (this.hasEightDirections && this.moving) {
-      const sector = Math.round(Math.atan2(y, x) / directionAngle);
+    if (this.hasEightDirections) {
+      const sector = Math.round(Math.atan2(facing.y, facing.x) / directionAngle);
       this.facingFrame = (sector + directionCount) % directionCount;
     }
   }
 
-  syncVisual(aim: Point): void {
+  syncVisual(aim: Point, pose?: AttackPose, dodgeProgress?: number): void {
     const { x, y } = this.position;
     const travel = Math.hypot(x - this.shadow.x, y + footOffset - this.shadow.y);
     this.shadow.setPosition(x, y + footOffset);
@@ -98,20 +90,43 @@ export class PlaceholderPlayer {
       return;
     }
 
-    const step = this.cycle.advance(travel, this.hasRun && this.moving, this.sprite.scene.time.now);
+    const step = this.cycle.advance(travel, this.hasRun && this.moving && dodgeProgress === undefined,
+      this.sprite.scene.time.now);
+    if (dodgeProgress !== undefined) {
+      const frame = dodgeFrame(this.facingFrame, dodgeProgress);
+      const texture = this.sprite.scene.textures.get(textures.characterEDodge);
+      if (!texture.has(frame.key)) texture.add(frame.key, 0, frame.x, frame.y, frame.width, frame.height);
+      this.sprite.setTexture(textures.characterEDodge, frame.key).setScale(0.32).setFlipX(frame.flip)
+        .setOrigin(frame.originX, frame.originY).setY(y + footOffset - 6 * frame.lift);
+      this.shadow.setScale(1.1 - 0.2 * frame.lift, 0.85).setAlpha(1 - 0.35 * frame.lift);
+      this.hand = undefined;
+      return;
+    }
     const lift = this.cycle.lift;
     this.shadow.setScale(1 - 0.12 * lift, 1 - 0.18 * lift).setAlpha(1 - 0.24 * lift);
     const direction = this.facingFrame;
+    if (pose) {
+      const frame = attackFrame(direction, pose.column);
+      const sheet = frame.vertical ? textures.characterEVerticalAttack : textures.characterEAttack;
+      const texture = this.sprite.scene.textures.get(sheet);
+      const key = String(frame.key);
+      if (!texture.has(key)) texture.add(key, 0, frame.x, frame.y, frame.width, frame.height);
+      this.sprite.setTexture(sheet, key).setScale(frame.scale).setFlipX(frame.flip)
+        .setOrigin(frame.originX, frame.originY)
+        .setPosition(x + aim.x * pose.forward, y + footOffset + aim.y * pose.forward - pose.lift);
+      this.hand = frame.hand;
+      this.shadow.setScale(1.2, 1).setAlpha(1 - pose.lift / 25);
+      return;
+    }
     if (step === undefined) {
       this.showFrame(textures.characterEIdle8, direction, idle8, false);
-      this.hand = idle8Hands[direction];
+      this.hand = characterEHand(direction);
       return;
     }
 
-    const row = runRows[direction];
-    const hands = runHands[row];
-    this.showFrame(textures.characterERun, row * hands.length + step, run, direction >= 3 && direction <= 5);
-    this.hand = hands[step];
+    const row = characterERunRows[direction];
+    this.showFrame(textures.characterERun, row * characterERunFrameCount + step, run, direction >= 3 && direction <= 5);
+    this.hand = characterEHand(direction, step);
   }
 
   private showFrame(key: string, frame: number, layout: typeof run, flip: boolean): void {

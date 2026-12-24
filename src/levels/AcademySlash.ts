@@ -1,65 +1,82 @@
+import { inAttack } from "../combat/AttackResolver";
+import { TipTrail } from "../combat/SwordTrail";
 import Phaser from "phaser";
+import { attackPose, type AttackPose } from "../player/AttackPose";
+import { initialFacing } from "../core/inputState";
+import { longswordAttacks } from "../weapons/longswordAttacks";
 import { academy } from "../config/academy";
 import type { Damageable, InputSnapshot, Point } from "../core/contracts";
 
-const { damage, range, halfAngle, windupMs, activeMs, recoveryMs } = academy.attack;
+const { damage, windupMs, activeMs, recoveryMs } = academy.attack;
+const duration = windupMs + activeMs + recoveryMs;
 
 export class AcademySlash {
+  private readonly tipTrail = new TipTrail();
   private readonly graphic: Phaser.GameObjects.Graphics;
   private readonly hitTargets = new Set<string>();
-  private aim: Point = { x: 0, y: -1 };
+  facing: Point = initialFacing;
+  pose?: AttackPose;
+  private stage = 0;
   private start = -Infinity;
 
   constructor(scene: Phaser.Scene) {
     this.graphic = scene.add.graphics().setDepth(4);
   }
 
+  isAttacking(now: number): boolean {
+    return now - this.start < duration;
+  }
+
+  cancelForDodge(now: number): boolean {
+    if (now - this.start < windupMs + activeMs) return false;
+    this.start = -Infinity;
+    this.stage = 0;
+    this.pose = undefined;
+    this.hitTargets.clear();
+    this.clear();
+    return true;
+  }
+
   update(
     now: number, origin: Point, input: InputSnapshot,
     targets: readonly (Damageable & { position: Point })[],
-  ): Point {
+  ): void {
     const { attack } = input.buttons;
-    if (now - this.start >= windupMs + activeMs + recoveryMs && (attack.held || attack.pressed)) {
+    if (!this.isAttacking(now) && (attack.held || attack.pressed)) {
+      this.stage = now - this.start > duration + recoveryMs ? 1 : this.stage % longswordAttacks.length + 1;
       this.start = now;
-      this.aim = input.aim;
+      this.facing = input.aim;
       this.hitTargets.clear();
     }
 
     const elapsed = now - this.start;
-    const angle = Math.atan2(this.aim.y, this.aim.x);
+    this.pose = attackPose(this.stage, elapsed, windupMs, windupMs + activeMs, duration, this.facing);
     this.graphic.clear();
-    if (elapsed < windupMs) {
-      this.draw(origin, angle - halfAngle, angle + halfAngle, 0.15, 0x087383);
-      return this.aim;
-    }
+    if (elapsed < windupMs) return;
     if (elapsed < windupMs + activeMs) {
-      const progress = (elapsed - windupMs) / activeMs;
-      const tip = angle - halfAngle + 2 * halfAngle * progress;
-      this.draw(origin, Math.max(angle - halfAngle, tip - 0.85), tip + 0.12, 0.7, 0x087383);
+      const strike = longswordAttacks[this.stage - 1];
       for (const target of targets) {
         if (target.health.current === 0 || this.hitTargets.has(target.id)) continue;
-        const dx = target.position.x - origin.x;
-        const dy = target.position.y - origin.y;
-        const distance = Math.hypot(dx, dy);
-        const forward = dx * this.aim.x + dy * this.aim.y;
-        if (distance > range || forward < Math.cos(halfAngle) * distance) continue;
+        if (!inAttack(origin, this.facing, target.position, strike)) continue;
         this.hitTargets.add(target.id);
         target.takeDamage({ amount: damage, sourceId: "academy-player" });
       }
-      return { x: Math.cos(tip), y: Math.sin(tip) };
+      return;
     }
-    return input.aim;
+    if (!this.pose) this.facing = input.aim;
+  }
+
+  // 等待武器跟手后读取本帧剑尖。
+  drawTrail(now: number, tip: Point): void {
+    if (!this.pose) return this.tipTrail.reset();
+    const elapsed = now - this.start;
+    const swing = Math.min(1, Math.max(0, (elapsed - windupMs) / activeMs));
+    const recovery = Math.max(0, (elapsed - windupMs - activeMs) / recoveryMs);
+    this.tipTrail.render(this.graphic, tip, this.facing, this.stage, Math.min(1, elapsed / windupMs), swing, recovery);
   }
 
   clear(): void {
+    this.tipTrail.reset();
     this.graphic.clear();
-  }
-
-  private draw(origin: Point, from: number, to: number, alpha: number, color: number): void {
-    const { x, y } = origin;
-    this.graphic.fillStyle(color, alpha * 0.5).beginPath().moveTo(x, y).arc(x, y, range, from, to)
-      .closePath().fillPath();
-    this.graphic.lineStyle(6, color, alpha).beginPath().arc(x, y, range, from, to).strokePath();
-    this.graphic.lineStyle(2, 0xf1ffff, alpha).beginPath().arc(x, y, range - 2, from, to).strokePath();
   }
 }
