@@ -37,7 +37,7 @@ export class MissionScene extends Phaser.Scene {
     label(this, 716, 420, "任务目标", 16, "#46627a");
     label(this, 716, 450, mission001.objective, 23, "#173852", true);
     button(this, 784, 571, 136, "返回主菜单", () => this.leave(sceneKeys.menu));
-    button(this, 1066, 571, 180, "确认出勤", () => this.leave(sceneKeys.academy), true);
+    button(this, 1066, 571, 180, "确认出勤", () => this.leave(sceneKeys.skyGarden), true);
     label(this, 1156, 607, "Enter / Space 确认", 13, "#46627a").setOrigin(1, 0);
 
     this.cameras.main.fadeIn(450, 10, 21, 40);
@@ -49,10 +49,10 @@ export class MissionScene extends Phaser.Scene {
   private confirm(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopPropagation();
-    if (!event.repeat) this.leave(sceneKeys.academy);
+    if (!event.repeat) this.leave(sceneKeys.skyGarden);
   }
 
-  private leave(destination: typeof sceneKeys.academy | typeof sceneKeys.menu): void {
+  private leave(destination: typeof sceneKeys.skyGarden | typeof sceneKeys.menu): void {
     if (this.leaving) return;
     this.leaving = true;
     const camera = this.cameras.main;

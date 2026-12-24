@@ -35,7 +35,7 @@
 
 `BootScene` 预载角色 E 的待机图和跑步图。`PlaceholderPlayer` 根据移动向量选取朝向，松键后保留最后朝向，创建或重开时朝右下。[RunCycle](../src/player/RunCycle.ts) 按碰撞结算后的实际位移推进跑步循环，转向时延续步频。松键立即回到待机，持续顶墙时在短暂的物理步进间隔后停步。
 
-训练营和日曜广场在角色显示更新后读取 `PlaceholderPlayer.weaponGrip`，逐帧对齐剑柄。长剑由 `WeaponMount` 独立绘制，其他角色也可提供手心坐标，或使用默认偏移。瞄准与伤害判定仍以物理中心为原点。美术规格及回退顺序见 [素材清单](assets.md)。
+训练营、空中庭院和日曜广场原型在角色显示更新后读取 `PlaceholderPlayer.weaponGrip`，逐帧对齐剑柄。长剑由 `WeaponMount` 独立绘制，其他角色也可提供手心坐标，或使用默认偏移。瞄准与伤害判定仍以物理中心为原点。美术规格及回退顺序见[素材清单](assets.md)。
 
 ## 局内事件和生命周期
 
@@ -53,18 +53,22 @@
 
 成员 A 接管 `player/` 和 `weapons/`，随正式逻辑加入 `combat/`、`skills/` 和 `upgrades/`。技能效果、动作状态、命中判定、角色受伤和强化由 A 落地时与 B 核对。成员 B 继续负责场景、敌人、关卡、HUD 和资源。替换资源入口见 [素材清单](assets.md)。
 
-## 第一章序幕与第一关
+## 第一章序幕与空中庭院
 
 `BootScene` 预载资源后启动 `MenuScene`。选择「播放第一章序幕」会进入 [StoryScene.ts](../src/scenes/StoryScene.ts)。[chapterOne.ts](../src/story/chapterOne.ts) 定义背景、全景题字、台词、通讯开启和任务出口。[StoryDialogue.ts](../src/ui/StoryDialogue.ts) 根据台词类型控制姓名栏并添加字幕标点。剧情场景用场景时间逐字显示，确认键或左键先补全当前台词，下一次才推进。自动换景、全景停留与通讯终端亮起期间暂停接收推进输入。章节数据和字幕约定见 [游戏台本编写规则](游戏台本编写规则.md)。
 
-[MissionScene.ts](../src/scenes/MissionScene.ts) 从同一数据文件读取委托信息，确认出勤后启动 `AcademyScene`。任务界面可返回主菜单。主菜单也有 `AcademyScene` 和训练场 `GameScene` 的独立入口。第一关与训练场各自创建输入管理器、角色、长剑挂点和物理世界，使用现有 `InputSnapshot`、`WeaponMount.update`、`Health` 与 `Damageable` 约定。
+[StoryAudio.ts](../src/story/StoryAudio.ts) 在进入序幕时预载音轨。背景事件触发开场空气声和校园铃声，日常音乐按场景时钟延后进入。序幕结束时音乐淡出，场景关闭时释放声音实例和推进输入监听。
+
+[MissionScene.ts](../src/scenes/MissionScene.ts) 从同一数据文件读取委托信息，确认出勤后启动 `SkyGardenScene`。主菜单也有空中庭院与训练营的独立入口。空中庭院使用现有 `InputSnapshot`、`PlaceholderPlayer`、`WeaponMount.update`、`Health` 与 `Damageable` 约定。
 
 | 模块 | 职责 |
 |---|---|
-| [academy.ts](../src/config/academy.ts) | 广场边界、出生位置、波次和战斗数值。距离用 px，速度用 px/s，计时用 ms |
-| [AcademyScene.ts](../src/scenes/AcademyScene.ts) | 组装场景，推进出生预警、战斗、清场与失败状态，并向 HUD 推送生命和剩余敌人数 |
-| [AcademyRobot.ts](../src/enemies/AcademyRobot.ts) | 追击、预警、攻击及恢复。橙色圆形和紫色线形预警对应各自的命中范围 |
-| [AcademySlash.ts](../src/levels/AcademySlash.ts) | 首关简化挥剑，通过 `Damageable.takeDamage` 结算，单次挥剑对同一目标最多扣血一次 |
-| [AcademyHud.ts](../src/ui/AcademyHud.ts) | 波次、生命、暂停、失败和强化菜单。卡片选中状态只在当前弹窗内使用 |
+| [skyGarden.ts](../src/config/skyGarden.ts) | 三张地图的地砖、障碍、入口、出口、波次以及战斗参数。距离用 px，速度用 px/s，动作计时用 ms |
+| [SkyGardenMap.ts](../src/levels/SkyGardenMap.ts) | 以同一份网格绘制平台和泳池、布置 Arcade 静态碰撞。障碍破坏时同步清除外观和碰撞，将该格恢复为地砖并使追击距离缓存失效 |
+| [SkyGardenScene.ts](../src/scenes/SkyGardenScene.ts) | 组装地图、敌群、挥剑和闪避。每次挥剑对范围内每个可见敌人或障碍结算一次。悬空花廊的同波敌群按距离和视线分别激活。全部波次清空后等待残响选择，再开放出口 |
+| [GardenMonster.ts](../src/enemies/GardenMonster.ts) | 浮游体近身圆形预警、晶爪兽直线冲刺、鸣铃花远程落点。护栏和障碍物约束追击与冲刺 |
+| [SkyGardenHud.ts](../src/ui/SkyGardenHud.ts) | 生命、闪避、波次、首关教程及占位残响弹窗。通讯台词沿用章节数据，按台词类型呈现 |
 
-场景暂停时冻结物理、战斗计时与补间，清空玩家输入。波次结束时清空物理敌人组，当前场景复用组碰撞器。场景关闭时注销输入监听，Phaser 释放剩余场景对象、补间及碰撞器。第一关和训练场的 `T` 均重建当前玩法现场，`M` 返回菜单。
+进入下一张地图时场景传递关卡序号和当前生命值，重新建立战斗对象及镜头边界。镜头随角色平滑移动，输入层通过主镜头换算鼠标世界坐标，HUD 和弹窗固定在视口。暂停时冻结物理、战斗计时、镜头与补间，清空玩家输入。场景关闭时注销输入监听，Phaser 释放场景对象、补间及碰撞器。空中庭院的 `T` 从第一张地图重新出勤，训练营的 `T` 重开训练。两处均可用 `M` 返回主菜单。
+
+空中庭院按需加载普通战斗曲。每张地图的第一波敌人出现时开始循环，波次间持续播放，区域清场或出勤失败时淡出。音乐随关卡暂停和恢复，并由 [AudioManager.ts](../src/core/AudioManager.ts) 在关卡关闭时释放。

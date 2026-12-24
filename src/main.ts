@@ -4,6 +4,7 @@ import { BootScene } from "./scenes/BootScene";
 import { MenuScene } from "./scenes/MenuScene";
 import { MissionScene } from "./scenes/MissionScene";
 import { StoryScene } from "./scenes/StoryScene";
+import { SkyGardenScene } from "./scenes/SkyGardenScene";
 import { AcademyScene } from "./scenes/AcademyScene";
 import { GameScene } from "./scenes/GameScene";
 import { UIScene } from "./scenes/UIScene";
@@ -21,7 +22,7 @@ export const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   fps: { target: 60 },
   physics: { default: "arcade", arcade: { fps: 60 } },
-  scene: [BootScene, StoryScene, MissionScene, MenuScene, GameScene, UIScene, AcademyScene],
+  scene: [BootScene, StoryScene, MissionScene, MenuScene, GameScene, UIScene, AcademyScene, SkyGardenScene],
 });
 
 if (import.meta.hot) import.meta.hot.dispose(() => game.destroy(true));

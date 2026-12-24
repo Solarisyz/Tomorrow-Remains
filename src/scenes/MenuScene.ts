@@ -10,7 +10,7 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     const { width, height } = this.scale.gameSize;
-    this.add.image(0, 0, textures.academy).setOrigin(0).setDisplaySize(width, height);
+    this.add.image(0, 0, textures.gardenView).setOrigin(0).setDisplaySize(width, height);
     this.add.rectangle(0, 0, 505, height, palette.ink, 0.97).setOrigin(0);
     const trim = this.add.graphics();
     trim.fillStyle(palette.sky).fillRect(45, 65, 42, 3);
@@ -21,10 +21,10 @@ export class MenuScene extends Phaser.Scene {
     label(this, 47, 207, "选择挑战", 17, palette.muted);
 
     this.add.rectangle(249, 330, 408, 126, palette.blue).setStrokeStyle(1, palette.line);
-    label(this, 63, 277, "第一关", 14, palette.aqua, true);
-    label(this, 62, 300, "日曜广场", 28, palette.text, true);
-    label(this, 63, 346, "科技学园 · 双波挑战", 15, palette.muted);
-    button(this, 370, 333, 128, "进入关卡", () => this.scene.start(sceneKeys.academy), true);
+    label(this, 63, 277, "第一章 · 晴空下的异响", 14, palette.aqua, true);
+    label(this, 62, 300, "空中庭院", 28, palette.text, true);
+    label(this, 63, 346, "三处调查区域", 15, palette.muted);
+    button(this, 370, 333, 128, "开始调查", () => this.scene.start(sceneKeys.skyGarden), true);
 
     this.add.rectangle(249, 481, 408, 126, 0x192f48).setStrokeStyle(1, palette.line);
     label(this, 63, 428, "自由练习", 14, palette.gold, true);

@@ -6,17 +6,18 @@ export class AudioManager {
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  play(key: SoundKey, volume: number): void {
+  play(key: SoundKey, volume: number, loop = false): Phaser.Sound.BaseSound | undefined {
     if (this.scene.sound.locked || !this.scene.cache.audio.exists(key)) return;
 
-    const sound = this.scene.sound.add(key, { volume });
+    const sound = this.scene.sound.add(key, { volume, loop });
     const release = () => {
       this.active.delete(sound);
       sound.destroy();
     };
     sound.once(Phaser.Sound.Events.COMPLETE, release);
     this.active.add(sound);
-    if (!sound.play()) release();
+    if (sound.play()) return sound;
+    release();
   }
 
   destroy(): void {

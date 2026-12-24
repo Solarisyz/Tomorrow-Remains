@@ -8,19 +8,19 @@ export type StoryLine =
   | { kind: "thought" | "dialogue" | "comms"; speaker: keyof typeof speakers; text: string };
 
 export type StoryEvent =
-  | { type: "background"; image: "opening" | "city" | "clubroom"; transition: "fadeIn" | "crossfade" | "fadeThrough" }
+  | { type: "background"; image: "opening" | "city" | "clubroom"; transition: "fadeIn" | "crossfade" | "fadeThrough"; sound?: "air" | "campus" }
   | { type: "line"; line: StoryLine }
   | { type: "hold"; durationMs: number; caption?: string }
   | { type: "connect" }
   | { type: "end"; destination: "mission" };
 
 export const chapterOne: readonly StoryEvent[] = [
-  { type: "background", image: "opening", transition: "fadeIn" },
+  { type: "background", image: "opening", transition: "fadeIn", sound: "air" },
   { type: "line", line: { kind: "narration", text: "四十七年前，天空的另一侧出现了一个世界。" } },
   { type: "line", line: { kind: "narration", text: "如今，我们称两个世界之间的裂缝为界隙。" } },
   { type: "line", line: { kind: "narration", text: "而处理这些麻烦，是我的课外活动之一。" } },
-  { type: "background", image: "city", transition: "crossfade" },
-  { type: "hold", durationMs: 2000, caption: "晴海市　星见学园" },
+  { type: "background", image: "city", transition: "crossfade", sound: "campus" },
+  { type: "hold", durationMs: 4400, caption: "晴海市　星见学园" },
   { type: "background", image: "clubroom", transition: "fadeThrough" },
   { type: "line", line: { kind: "thought", speaker: "rin", text: "终于下课了！接下来可是宝贵的周末……" } },
   { type: "line", line: { kind: "thought", speaker: "rin", text: "先去买杯冰饮，然后回宿舍好好休息一下吧。" } },
@@ -44,3 +44,9 @@ export const mission001 = {
   objective: "调查界隙异常信号",
   reward: "双倍实践学分",
 } as const;
+
+export const skyGardenDialogue = {
+  entry: { kind: "comms", speaker: "maho", text: "返航锚连接正常。前面有几只浮游体，注意安全。" },
+  echo: { kind: "dialogue", speaker: "rin", text: "共鸣残响？这里的以太浓度还挺高嘛。" },
+  exit: { kind: "dialogue", speaker: "rin", text: "老师，庭院后面什么时候多了一栋楼？" },
+} as const satisfies Record<string, StoryLine>;

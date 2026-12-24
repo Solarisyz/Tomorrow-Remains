@@ -15,7 +15,7 @@
 
 ## 角色 E 运行时帧
 
-训练营和日曜广场共用八向待机图与跑步图。替换素材后重启 Vite 或重新构建。
+训练营、空中庭院和日曜广场原型共用八向待机图与跑步图。替换素材后重启 Vite 或重新构建。
 
 | 项目 | 规格 |
 |---|---|
@@ -57,6 +57,19 @@
 
 底图提示词要求原创 16:9 俯视学园广场，浅蓝瓷砖、细青色八边形地标、象牙白科研楼、蓝色玻璃、外围花坛与樱花树、下沿金色入口。明亮晨光、手绘动画风，中央战斗区域留空。生成图暂作为 Demo 美术，投递发布前核对许可与署名。
 
+## 空中庭院
+
+| 文件或资源键 | 规格和来源 |
+|---|---|
+| [garden-sky.png](../src/assets/levels/garden-sky.png)，`garden-sky` | 1672 × 941，OpenAI 内置图像生成工具参考用户提供的[空中庭院背景](../art/reference/background/04-garden.png)绘制。提示要求从斜俯视呈现下方晴海市、蓝色海岸、云和日光，留出关卡平台叠绘空间 |
+| [空中庭院背景](../art/reference/background/04-garden.png)，`garden-view` | 1672 × 941，用户提供的背景参考，用于主菜单 |
+| [garden-monsters.png](../src/assets/levels/garden-monsters.png)，`garden-monsters` | 1536 × 1024 RGBA，内置图像工具依次根据[浮游体](../art/reference/monsters/m1/Drifter_Front.png)、[晶爪兽](../art/reference/monsters/m2/Shardfang_B2_Front.png)、[鸣铃花](../art/reference/monsters/m3/Bellflower_Front.png)的正面参考提取透明立绘。提示要求保持正面姿态、轮廓与颜色，移除浅色背景和投影，按三列分开 |
+| [garden-fixtures.png](../src/assets/levels/garden-fixtures.png)，`garden-fixtures` | 1536 × 1024 RGBA，OpenAI 内置图像工具参考同一背景的校园物件与透视。提示要求生成俯视、透明底的两种花坛、长椅、售货机、晶簇花坛与观测台 |
+| [SkyGardenMap.ts](../src/levels/SkyGardenMap.ts) | Phaser Graphics 按网格绘制平台、泳池、玻璃护栏与悬浮地砖，从校园设施图集中选用花台、自助售货机和晶体簇 |
+| [sky-garden-combat.mp3](../src/assets/audio/battle/sky-garden-combat.mp3)，`sky-garden-combat` | 32 秒、48 kHz 立体声。OpenAI Sound 为本作生成的普通战斗音乐，修整电平与循环接点后转码，空中庭院三张地图共用。作为 Demo 占位音轨，发布许可和署名要求待核实 |
+
+怪物原画及庭院参考由用户放入仓库。原画的作者、可发布许可和署名要求待核实，当前以 Demo 素材使用。
+
 ## 第一章序幕
 
 原始素材由用户随仓库工作区提供。Vite 打包运行时素材，Phaser 在启动时预载。作者、可发布许可和署名要求待核实，投递前按占位素材处理。
@@ -73,6 +86,15 @@
 | [角色 A 预览](../art/reference/character%20portrait/A-preview.png)、[角色 02](../art/reference/character%20portrait/cp02.png) | 立绘应用预览和角色 02 参考，存于美术参考目录 |
 
 通讯胸像在 [StoryDialogue.ts](../src/ui/StoryDialogue.ts) 中按通话窗口裁切。活动室对话时，背景与立绘之间叠加一层轻微暗色，以突出人物和字幕。
+
+开场空气声、校铃、日常音乐和手机通知音均由 OpenAI Sound 根据第一章演出要求生成，供 Demo 试听。发布许可与署名要求待核实，按占位素材管理。游戏使用由 48 kHz、16-bit 立体声 WAV 转码的 MP3，由序幕场景按需加载。
+
+| 文件 | 处理和用途 |
+|---|---|
+| [opening-air.mp3](../src/assets/audio/story/opening-air.mp3) | 提升原始环境声电平并交叉淡化首尾，在开场背景下低音量循环 |
+| [school-bell.mp3](../src/assets/audio/story/school-bell.mp3) | 明亮的校园广播下课铃，保留两组铃声及回响，在学园全景显现时播放一次 |
+| [campus-afternoon.mp3](../src/assets/audio/story/campus-afternoon.mp3) | 钢琴、木吉他风格的日常伴奏，首尾短淡化，铃声过后循环播放至序幕结束 |
+| [phone-notice.mp3](../src/assets/audio/story/phone-notice.mp3) | 真帆发来通讯时播放一次，跟随通讯窗口亮起 |
 
 修边提示词原文
 

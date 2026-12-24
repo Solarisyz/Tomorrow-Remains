@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { preloadAssets } from "../core/assets";
+import { preloadAssets, registerGardenFrames } from "../core/assets";
 import { sceneKeys } from "./sceneKeys";
 
 export class BootScene extends Phaser.Scene {
@@ -20,6 +20,7 @@ export class BootScene extends Phaser.Scene {
       }).setOrigin(0.5);
       return;
     }
+    registerGardenFrames(this.textures);
     this.scene.start(sceneKeys.menu);
   }
 }

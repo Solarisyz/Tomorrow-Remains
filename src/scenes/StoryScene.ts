@@ -1,22 +1,30 @@
 import Phaser from "phaser";
 import { storyTextures } from "../core/assets";
 import { chapterOne, type StoryEvent } from "../story/chapterOne";
+import { StoryAudio } from "../story/StoryAudio";
 import { label, palette } from "../ui/academyWidgets";
 import { StoryDialogue } from "../ui/StoryDialogue";
 import { sceneKeys } from "./sceneKeys";
 
 const glyphMs = 35;
+const narrationGlyphMs = 75;
 
 export class StoryScene extends Phaser.Scene {
   private dialogue!: StoryDialogue;
+  private soundtrack!: StoryAudio;
   private background?: Phaser.GameObjects.Image;
   private nextIndex = 0;
   private glyphs: string[] | null = null;
   private typed = 0;
   private typingMs = 0;
+  private currentGlyphMs = glyphMs;
 
   constructor() {
     super(sceneKeys.story);
+  }
+
+  preload(): void {
+    StoryAudio.preload(this);
   }
 
   create(): void {
@@ -24,19 +32,23 @@ export class StoryScene extends Phaser.Scene {
     this.background = undefined;
     this.glyphs = null;
     this.dialogue = new StoryDialogue(this);
-    this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
-      if (pointer.button === 0) this.advanceLine();
-    });
+    this.soundtrack = new StoryAudio(this);
+    this.input.on("pointerup", this.confirmPointer, this);
     this.input.keyboard
       ?.on("keydown-ENTER", this.confirm, this)
       .on("keydown-SPACE", this.confirm, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.off("pointerup", this.confirmPointer, this);
+      this.input.keyboard?.off("keydown-ENTER", this.confirm, this).off("keydown-SPACE", this.confirm, this);
+      this.soundtrack.destroy();
+    });
     this.playNext();
   }
 
   update(_time: number, delta: number): void {
     if (!this.glyphs || this.typed === this.glyphs.length) return;
     this.typingMs += delta;
-    const count = Math.min(this.glyphs.length, Math.floor(this.typingMs / glyphMs));
+    const count = Math.min(this.glyphs.length, Math.floor(this.typingMs / this.currentGlyphMs));
     if (count > this.typed) this.reveal(count);
   }
 
@@ -44,6 +56,10 @@ export class StoryScene extends Phaser.Scene {
     event.preventDefault();
     event.stopPropagation();
     if (!event.repeat) this.advanceLine();
+  }
+
+  private confirmPointer(pointer: Phaser.Input.Pointer): void {
+    if (pointer.button === 0) this.advanceLine();
   }
 
   private advanceLine(): void {
@@ -70,6 +86,7 @@ export class StoryScene extends Phaser.Scene {
         break;
       case "line":
         this.glyphs = Array.from(this.dialogue.show(event.line));
+        this.currentGlyphMs = event.line.kind === "narration" ? narrationGlyphMs : glyphMs;
         this.typed = 0;
         this.typingMs = 0;
         break;
@@ -77,9 +94,11 @@ export class StoryScene extends Phaser.Scene {
         this.holdBackground(event);
         break;
       case "connect":
+        this.soundtrack.notify();
         this.dialogue.connect(this.playNext);
         break;
       case "end":
+        this.soundtrack.close();
         this.dialogue.fadeOut(() => this.fadeToBlack(() => this.scene.start(sceneKeys[event.destination])));
         break;
     }
@@ -96,6 +115,7 @@ export class StoryScene extends Phaser.Scene {
 
     if (event.transition === "crossfade") {
       this.dialogue.fadeOut(() => {
+        if (event.sound === "campus") this.soundtrack.revealCampus();
         const previous = this.background?.setDepth(-2);
         this.tweens.add({
           targets: placeImage().setAlpha(0), alpha: 1, duration: 580, ease: "Sine.InOut",
@@ -111,6 +131,7 @@ export class StoryScene extends Phaser.Scene {
     const fadeIn = () => {
       this.background?.destroy();
       placeImage();
+      if (event.sound === "air") this.soundtrack.open();
       camera.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, this.playNext);
       camera.fadeIn(520, 10, 21, 40);
     };

@@ -1,0 +1,76 @@
+import Phaser from "phaser";
+import openingAirUrl from "../assets/audio/story/opening-air.mp3";
+import schoolBellUrl from "../assets/audio/story/school-bell.mp3";
+import campusAfternoonUrl from "../assets/audio/story/campus-afternoon.mp3";
+import phoneNoticeUrl from "../assets/audio/story/phone-notice.mp3";
+
+const tracks = {
+  air: { key: "story-opening-air", url: openingAirUrl },
+  bell: { key: "story-school-bell", url: schoolBellUrl },
+  music: { key: "story-campus-afternoon", url: campusAfternoonUrl },
+  notice: { key: "story-phone-notice", url: phoneNoticeUrl },
+};
+
+const musicDelayMs = 5700;
+
+export class StoryAudio {
+  private readonly playing = new Set<Phaser.Sound.BaseSound>();
+  private air?: Phaser.Sound.BaseSound;
+  private music?: Phaser.Sound.BaseSound;
+
+  static preload(scene: Phaser.Scene): void {
+    for (const { key, url } of Object.values(tracks)) {
+      if (!scene.cache.audio.exists(key)) scene.load.audio(key, url);
+    }
+  }
+
+  constructor(private readonly scene: Phaser.Scene) {}
+
+  open(): void {
+    this.air = this.play(tracks.air.key, { loop: true, volume: 0 });
+    this.fade(this.air, 0.8, 900);
+  }
+
+  revealCampus(): void {
+    this.fade(this.air, 0, 380, () => this.release(this.air));
+    this.play(tracks.bell.key, { volume: 0.92 });
+    this.scene.time.delayedCall(musicDelayMs, () => {
+      this.music = this.play(tracks.music.key, { loop: true, volume: 0 });
+      this.fade(this.music, 0.56, 540);
+    });
+  }
+
+  notify(): void {
+    this.play(tracks.notice.key, { volume: 0.78 });
+  }
+
+  close(): void {
+    this.fade(this.music, 0, 460);
+  }
+
+  destroy(): void {
+    for (const sound of this.playing) sound.destroy();
+    this.playing.clear();
+  }
+
+  private play(key: string, config: Phaser.Types.Sound.SoundConfig): Phaser.Sound.BaseSound | undefined {
+    if (this.scene.sound.locked || !this.scene.cache.audio.exists(key)) return;
+
+    const sound = this.scene.sound.add(key, config);
+    this.playing.add(sound);
+    if (!config.loop) sound.once(Phaser.Sound.Events.COMPLETE, () => this.release(sound));
+    if (sound.play()) return sound;
+    this.release(sound);
+  }
+
+  private fade(sound: Phaser.Sound.BaseSound | undefined, volume: number, duration: number, onComplete?: () => void): void {
+    if (sound && "volume" in sound) {
+      this.scene.tweens.killTweensOf(sound);
+      this.scene.tweens.add({ targets: sound, volume, duration, onComplete });
+    }
+  }
+
+  private release(sound?: Phaser.Sound.BaseSound): void {
+    if (sound && this.playing.delete(sound)) sound.destroy();
+  }
+}
