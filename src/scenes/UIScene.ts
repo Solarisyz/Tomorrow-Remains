@@ -22,6 +22,10 @@ export class UIScene extends Phaser.Scene {
     keyboard.addKey("ESC").on("down", () => gameplay.togglePause());
     keyboard.addKey("R").on("down", () => gameplay.restartTraining());
     keyboard.addKey("F2").on("down", () => this.debug.toggle());
+    keyboard.addKey("M").on("down", () => {
+      gameplay.scene.stop();
+      this.scene.start(sceneKeys.menu);
+    });
     const offHealth = gameplay.gameEvents.on("player:health", (health) => hud.showHealth(health));
     const offPause = gameplay.gameEvents.on("pause:changed", (paused) => hud.showPaused(paused));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

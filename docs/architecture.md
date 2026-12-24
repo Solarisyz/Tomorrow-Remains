@@ -49,3 +49,17 @@
 ## 后续分工
 
 成员 A 接管 `player/` 和 `weapons/`，随正式逻辑加入 `combat/`、`skills/` 和 `upgrades/`。当前技能键按 V0.1 规格使用 `J/K/L`。正式技能键位、动作状态、命中判定、角色受伤和强化由 A 落地时与 B 核对。成员 B 继续负责场景、敌人、关卡、HUD 和资源。替换资源入口见 [素材清单](assets.md)。
+
+## 第一关
+
+`BootScene` 预载资源并启动 `MenuScene`。菜单分别进入 `AcademyScene` 和训练场 `GameScene`。第一关与训练场各自创建输入管理器、角色、长剑挂点和物理世界，使用现有 `InputSnapshot`、`WeaponMount.update`、`Health` 与 `Damageable` 约定。
+
+| 模块 | 职责 |
+|---|---|
+| [academy.ts](../src/config/academy.ts) | 广场边界、出生位置、波次和战斗数值。距离用 px，速度用 px/s，计时用 ms |
+| [AcademyScene.ts](../src/scenes/AcademyScene.ts) | 组装场景，推进出生预警、战斗、清场与失败状态，并向 HUD 推送生命和剩余敌人数 |
+| [AcademyRobot.ts](../src/enemies/AcademyRobot.ts) | 追击、预警、攻击及恢复。橙色圆形和紫色线形预警对应各自的命中范围 |
+| [AcademySlash.ts](../src/levels/AcademySlash.ts) | 首关简化挥剑，通过 `Damageable.takeDamage` 结算，单次挥剑对同一目标最多扣血一次 |
+| [AcademyHud.ts](../src/ui/AcademyHud.ts) | 波次、生命、暂停、失败和强化菜单。卡片选中状态只在当前弹窗内使用 |
+
+场景暂停时冻结物理、战斗计时与补间，清空玩家输入。波次结束时清空物理敌人组，当前场景复用组碰撞器。场景关闭时注销输入监听，Phaser 释放剩余场景对象、补间及碰撞器。第一关和训练场的 `R` 均重建当前玩法现场，`M` 返回菜单。

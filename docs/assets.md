@@ -37,3 +37,12 @@
 | `src/assets/training-dummy.png` | 56 × 64，透明底程序绘制木桩 | 图像中心配合木桩模块的偏移 |
 | `src/assets/wood-hit.wav` | 22,050 Hz，16-bit 单声道合成音效 | 木桩实际扣血时播放，音量独立配置 |
 | `src/levels/TrainingRoom.ts` | Phaser Graphics 生成地面、标记和障碍贴图，重开时复用 | 可替换地面与障碍美术，碰撞仍读取 JSON 配置 |
+
+## 日曜广场
+
+| 路径或资源键 | 规格和生成方式 |
+|---|---|
+| [academy-plaza.png](../src/assets/levels/academy-plaza.png)，`academy-plaza` | 1672 × 941 PNG。OpenAI 内置图像生成工具原创绘制，以用户附图作为学园氛围参考。菜单和关卡共享底图 |
+| `academy-scout`、`academy-sentry` | 64 × 64 程序化贴图，由 [AcademyRobot.ts](../src/enemies/AcademyRobot.ts) 绘制，场景启动时缓存 |
+
+底图提示词要求原创 16:9 俯视学园广场，浅蓝瓷砖、细青色八边形地标、象牙白科研楼、蓝色玻璃、外围花坛与樱花树、下沿金色入口。明亮晨光、手绘动画风，中央战斗区域留空。生成图暂作为 Demo 美术，投递发布前核对许可与署名。

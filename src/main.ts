@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import config from "./config/game.json";
 import { BootScene } from "./scenes/BootScene";
+import { MenuScene } from "./scenes/MenuScene";
+import { AcademyScene } from "./scenes/AcademyScene";
 import { GameScene } from "./scenes/GameScene";
 import { UIScene } from "./scenes/UIScene";
 import "./style.css";
@@ -17,7 +19,7 @@ export const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   fps: { target: 60 },
   physics: { default: "arcade", arcade: { fps: 60 } },
-  scene: [BootScene, GameScene, UIScene],
+  scene: [BootScene, MenuScene, GameScene, UIScene, AcademyScene],
 });
 
 if (import.meta.hot) import.meta.hot.dispose(() => game.destroy(true));

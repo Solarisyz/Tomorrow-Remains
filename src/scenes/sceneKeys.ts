@@ -1,1 +1,3 @@
-export const sceneKeys = { boot: "boot", game: "game", ui: "ui" } as const;
+export const sceneKeys = {
+  boot: "boot", menu: "menu", game: "game", ui: "ui", academy: "academy",
+} as const;

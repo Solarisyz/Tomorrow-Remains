@@ -12,7 +12,7 @@ export class TrainingHud {
     this.label(56, 26, "Tomorrow Remains", 24, "#f2eee6").setFontStyle("bold");
     this.label(57, 58, "训练场", 15, "#9fadc2");
     this.label(1224, 29, "WASD 移动    ·    鼠标瞄准", 17, "#e7edf5").setOrigin(1, 0);
-    this.label(1224, 59, "Esc 暂停    R 重开    F2 调试", 14, "#9fadc2").setOrigin(1, 0);
+    this.label(1224, 59, "Esc 暂停    R 重开    F2 调试    M 菜单", 14, "#9fadc2").setOrigin(1, 0);
 
     const graphics = scene.add.graphics();
     graphics.lineStyle(1, 0x37465d).strokeLineShape(new Phaser.Geom.Line(56, 622, 1224, 622));
