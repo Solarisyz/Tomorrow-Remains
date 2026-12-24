@@ -31,5 +31,7 @@ export class MenuScene extends Phaser.Scene {
     label(this, 62, 451, "训练营", 28, palette.text, true);
     label(this, 63, 497, "移动、瞄准与木桩", 15, palette.muted);
     button(this, 370, 484, 128, "进入训练", () => this.scene.start(sceneKeys.game));
+
+    button(this, 127, 601, 164, "播放第一章序幕", () => this.scene.start(sceneKeys.story));
   }
 }

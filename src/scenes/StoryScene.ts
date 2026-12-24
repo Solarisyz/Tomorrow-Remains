@@ -1,0 +1,147 @@
+import Phaser from "phaser";
+import { storyTextures } from "../core/assets";
+import { chapterOne, type StoryEvent } from "../story/chapterOne";
+import { label, palette } from "../ui/academyWidgets";
+import { StoryDialogue } from "../ui/StoryDialogue";
+import { sceneKeys } from "./sceneKeys";
+
+const glyphMs = 35;
+
+export class StoryScene extends Phaser.Scene {
+  private dialogue!: StoryDialogue;
+  private background?: Phaser.GameObjects.Image;
+  private nextIndex = 0;
+  private glyphs: string[] | null = null;
+  private typed = 0;
+  private typingMs = 0;
+
+  constructor() {
+    super(sceneKeys.story);
+  }
+
+  create(): void {
+    this.nextIndex = 0;
+    this.background = undefined;
+    this.glyphs = null;
+    this.dialogue = new StoryDialogue(this);
+    this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
+      if (pointer.button === 0) this.advanceLine();
+    });
+    this.input.keyboard
+      ?.on("keydown-ENTER", this.confirm, this)
+      .on("keydown-SPACE", this.confirm, this);
+    this.playNext();
+  }
+
+  update(_time: number, delta: number): void {
+    if (!this.glyphs || this.typed === this.glyphs.length) return;
+    this.typingMs += delta;
+    const count = Math.min(this.glyphs.length, Math.floor(this.typingMs / glyphMs));
+    if (count > this.typed) this.reveal(count);
+  }
+
+  private confirm(event: KeyboardEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) this.advanceLine();
+  }
+
+  private advanceLine(): void {
+    if (!this.glyphs) return;
+    if (this.typed < this.glyphs.length) {
+      this.reveal(this.glyphs.length);
+      return;
+    }
+    this.glyphs = null;
+    this.playNext();
+  }
+
+  private reveal(count: number): void {
+    if (!this.glyphs) return;
+    this.typed = count;
+    this.dialogue.setText(this.glyphs.slice(0, count).join(""), count === this.glyphs.length);
+  }
+
+  private playNext = (): void => {
+    const event = chapterOne[this.nextIndex++];
+    switch (event.type) {
+      case "background":
+        this.changeBackground(event);
+        break;
+      case "line":
+        this.glyphs = Array.from(this.dialogue.show(event.line));
+        this.typed = 0;
+        this.typingMs = 0;
+        break;
+      case "hold":
+        this.holdBackground(event);
+        break;
+      case "connect":
+        this.dialogue.connect(this.playNext);
+        break;
+      case "end":
+        this.dialogue.fadeOut(() => this.fadeToBlack(() => this.scene.start(sceneKeys[event.destination])));
+        break;
+    }
+  };
+
+  private changeBackground(event: Extract<StoryEvent, { type: "background" }>): void {
+    const camera = this.cameras.main;
+    const placeImage = () => {
+      const { width, height } = this.scale.gameSize;
+      this.background = this.add.image(width / 2, height / 2, storyTextures.backgrounds[event.image])
+        .setDisplaySize(width, height).setDepth(-1);
+      return this.background;
+    };
+
+    if (event.transition === "crossfade") {
+      this.dialogue.fadeOut(() => {
+        const previous = this.background?.setDepth(-2);
+        this.tweens.add({
+          targets: placeImage().setAlpha(0), alpha: 1, duration: 580, ease: "Sine.InOut",
+          onComplete: () => {
+            previous?.destroy();
+            this.playNext();
+          },
+        });
+      });
+      return;
+    }
+
+    const fadeIn = () => {
+      this.background?.destroy();
+      placeImage();
+      camera.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, this.playNext);
+      camera.fadeIn(520, 10, 21, 40);
+    };
+    if (event.transition === "fadeThrough") this.fadeToBlack(fadeIn);
+    else fadeIn();
+  }
+
+  private fadeToBlack(onComplete: () => void): void {
+    const camera = this.cameras.main;
+    camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, onComplete);
+    camera.fadeOut(390, 10, 21, 40);
+  }
+
+  private holdBackground({ durationMs, caption }: Extract<StoryEvent, { type: "hold" }>): void {
+    if (!caption) {
+      this.time.delayedCall(durationMs, this.playNext);
+      return;
+    }
+
+    const title = label(this, 80, 594, caption, 40, palette.text, true)
+      .setStroke("#173852", 2)
+      .setShadow(0, 2, "#10243c", 10, true, true);
+    const rule = this.add.rectangle(80, 656, 44, 3, palette.sky).setOrigin(0);
+    const overlay = this.add.container(0, 0, [title, rule]).setAlpha(0);
+    const fadeMs = Math.min(280, durationMs / 2);
+    this.tweens.add({
+      targets: overlay, alpha: 1, duration: fadeMs, hold: durationMs - 2 * fadeMs, yoyo: true, ease: "Sine.InOut",
+      onComplete: () => {
+        overlay.destroy();
+        this.playNext();
+      },
+    });
+  }
+}

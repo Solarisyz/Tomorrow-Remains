@@ -56,3 +56,24 @@
 | `academy-scout`、`academy-sentry` | 64 × 64 程序化贴图，由 [AcademyRobot.ts](../src/enemies/AcademyRobot.ts) 绘制，场景启动时缓存 |
 
 底图提示词要求原创 16:9 俯视学园广场，浅蓝瓷砖、细青色八边形地标、象牙白科研楼、蓝色玻璃、外围花坛与樱花树、下沿金色入口。明亮晨光、手绘动画风，中央战斗区域留空。生成图暂作为 Demo 美术，投递发布前核对许可与署名。
+
+## 第一章序幕
+
+原始素材由用户随仓库工作区提供。Vite 打包运行时素材，Phaser 在启动时预载。作者、可发布许可和署名要求待核实，投递前按占位素材处理。
+
+| 文件 | 规格和用途 |
+|---|---|
+| [背景 01](../art/reference/background/01-opening.png) | 1672 × 941 RGB PNG，开场白 |
+| [背景 02](../art/reference/background/02-city-academy.png) | 1672 × 941 RGB PNG，晴海市与星见学园全景，兼作任务界面背景 |
+| [背景 03](../art/reference/background/03-clubroom.png) | 1672 × 941 RGB PNG，特活部活动室 |
+| [角色 01](../art/reference/character%20portrait/cp01.png) | 1122 × 1402 RGBA PNG，朝雾凛立绘 |
+| [角色 05 原图](../art/reference/character%20portrait/cp05.png) | 1122 × 1402 RGBA PNG，七濑真帆立绘参考 |
+| [真帆通讯立绘](../src/assets/characters/story/maho-comms-clean.png) | 1122 × 1402 RGBA PNG，资源键 `story-maho`。OpenAI 内置图像工具基于角色 05 原图清理发梢杂边和发卷空隙，沿用原图的表情和姿势。 |
+| [背景 04](../art/reference/background/04-garden.png)、[对话框参考](../art/reference/background/dialogue-panel.png) | 空中庭院和对话框布局参考，存于美术参考目录 |
+| [角色 A 预览](../art/reference/character%20portrait/A-preview.png)、[角色 02](../art/reference/character%20portrait/cp02.png) | 立绘应用预览和角色 02 参考，存于美术参考目录 |
+
+通讯胸像在 [StoryDialogue.ts](../src/ui/StoryDialogue.ts) 中按通话窗口裁切。活动室对话时，背景与立绘之间叠加一层轻微暗色，以突出人物和字幕。
+
+修边提示词原文
+
+> Edit the supplied PNG in place visually as a faithful transparent game portrait cleanup. Clean only the thin cyan and white fringe and stray speckles around the outer hair silhouette and the transparent gaps between curls. Restore clean antialiased translucent edges, retaining fine individual locks. Keep the same framing, face, glasses, open smile, V-sign hand, pose, costume, colors, and exact drawing proportions throughout the solid interior, with the original position on the canvas. Output this one portrait with a genuinely transparent alpha background, without text or a frame.

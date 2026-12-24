@@ -7,6 +7,7 @@
 | `src/main.ts` | 初始化 Phaser、固定逻辑画布、窗口适配和 Arcade Physics |
 | `src/scenes/` | `BootScene` 加载资源，`GameScene` 组装玩法对象，`UIScene` 管理界面和训练场快捷键 |
 | `src/core/` | 输入快照、共享类型、生命值、局内事件、资源键和音频播放 |
+| `src/story/` | 章节台词、演出事件、说话人和委托数据 |
 | `src/config/game.json` | 地图边界、出生点、速度、碰撞尺寸、生命值、挂点距离和音量 |
 | `src/levels/` | 程序化训练场、地图边界和静态障碍 |
 | `src/player/` | 训练角色移动、独立物理体和角色 E 八向显示 |
@@ -52,9 +53,11 @@
 
 成员 A 接管 `player/` 和 `weapons/`，随正式逻辑加入 `combat/`、`skills/` 和 `upgrades/`。技能效果、动作状态、命中判定、角色受伤和强化由 A 落地时与 B 核对。成员 B 继续负责场景、敌人、关卡、HUD 和资源。替换资源入口见 [素材清单](assets.md)。
 
-## 第一关
+## 第一章序幕与第一关
 
-`BootScene` 预载资源并启动 `MenuScene`。菜单分别进入 `AcademyScene` 和训练场 `GameScene`。第一关与训练场各自创建输入管理器、角色、长剑挂点和物理世界，使用现有 `InputSnapshot`、`WeaponMount.update`、`Health` 与 `Damageable` 约定。
+`BootScene` 预载资源后启动 `MenuScene`。选择「播放第一章序幕」会进入 [StoryScene.ts](../src/scenes/StoryScene.ts)。[chapterOne.ts](../src/story/chapterOne.ts) 定义背景、全景题字、台词、通讯开启和任务出口。[StoryDialogue.ts](../src/ui/StoryDialogue.ts) 根据台词类型控制姓名栏并添加字幕标点。剧情场景用场景时间逐字显示，确认键或左键先补全当前台词，下一次才推进。自动换景、全景停留与通讯终端亮起期间暂停接收推进输入。章节数据和字幕约定见 [游戏台本编写规则](游戏台本编写规则.md)。
+
+[MissionScene.ts](../src/scenes/MissionScene.ts) 从同一数据文件读取委托信息，确认出勤后启动 `AcademyScene`。任务界面可返回主菜单。主菜单也有 `AcademyScene` 和训练场 `GameScene` 的独立入口。第一关与训练场各自创建输入管理器、角色、长剑挂点和物理世界，使用现有 `InputSnapshot`、`WeaponMount.update`、`Health` 与 `Damageable` 约定。
 
 | 模块 | 职责 |
 |---|---|

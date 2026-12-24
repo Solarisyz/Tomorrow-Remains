@@ -4,6 +4,11 @@ import swordUrl from "../assets/weapons/arc-sword.png";
 import academyUrl from "../assets/levels/academy-plaza.png";
 import dummyUrl from "../assets/training-dummy.png";
 import hitUrl from "../assets/wood-hit.wav";
+import openingUrl from "../../art/reference/background/01-opening.png";
+import cityAcademyUrl from "../../art/reference/background/02-city-academy.png";
+import clubroomUrl from "../../art/reference/background/03-clubroom.png";
+import rinPortraitUrl from "../../art/reference/character portrait/cp01.png";
+import mahoPortraitUrl from "../assets/characters/story/maho-comms-clean.png";
 
 const [characterEIdleUrl] = Object.values(import.meta.glob<string>(
   "../assets/characters/e/idle.png",
@@ -36,6 +41,11 @@ export const textures = {
 export const sounds = { woodHit: "wood-hit" } as const;
 export type SoundKey = typeof sounds[keyof typeof sounds];
 
+export const storyTextures = {
+  backgrounds: { opening: "story-opening", city: "story-city", clubroom: "story-clubroom" },
+  portraits: { rin: "story-rin", maho: "story-maho" },
+} as const;
+
 export function preloadAssets(loader: Phaser.Loader.LoaderPlugin): void {
   loader.image(textures.player, playerUrl);
   loader.image(textures.academy, academyUrl);
@@ -54,4 +64,9 @@ export function preloadAssets(loader: Phaser.Loader.LoaderPlugin): void {
   loader.image(textures.sword, swordUrl);
   loader.image(textures.dummy, dummyUrl);
   loader.audio(sounds.woodHit, hitUrl);
+  loader.image(storyTextures.backgrounds.opening, openingUrl);
+  loader.image(storyTextures.backgrounds.city, cityAcademyUrl);
+  loader.image(storyTextures.backgrounds.clubroom, clubroomUrl);
+  loader.image(storyTextures.portraits.rin, rinPortraitUrl);
+  loader.image(storyTextures.portraits.maho, mahoPortraitUrl);
 }
