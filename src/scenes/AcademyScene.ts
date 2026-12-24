@@ -4,6 +4,7 @@ import config from "../config/game.json";
 import { textures } from "../core/assets";
 import { Health } from "../core/Health";
 import { InputManager } from "../core/InputManager";
+import { restartKey } from "../core/keyBindings";
 import { AcademyRobot } from "../enemies/AcademyRobot";
 import { AcademySlash } from "../levels/AcademySlash";
 import { PlaceholderPlayer } from "../player/PlaceholderPlayer";
@@ -66,7 +67,7 @@ export class AcademyScene extends Phaser.Scene {
 
     const keyboard = this.input.keyboard!;
     keyboard.addKey("ESC").on("down", () => this.togglePause());
-    keyboard.addKey("R").on("down", () => this.scene.restart());
+    keyboard.addKey(restartKey).on("down", () => this.scene.restart());
     keyboard.addKey("M").on("down", () => this.scene.start(sceneKeys.menu));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.inputManager.destroy();

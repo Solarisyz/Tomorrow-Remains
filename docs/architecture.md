@@ -23,10 +23,10 @@
 | 接口 | 约定 |
 |---|---|
 | `InputManager.sample(origin)` / `GameScene.inputSnapshot` | 每次玩法更新采样一次。包括单位移动向量、鼠标世界坐标、单位瞄准方向和动作键状态。鼠标首次进入画布前坐标为 `null`，瞄准默认朝右 |
-| `InputSnapshot.buttons` | `attack`、`weaponSpecial`、`dodge`、`skill1` 到 `skill3` 分别记录 `held`、`pressed`、`released`。两帧之间的一次短按可同时产生按下和松开 |
+| `InputSnapshot.buttons` | `attack`、`weaponSpecial`、`dodge`、`skill1` 到 `skill3` 分别记录 `held`、`pressed`、`released`。技能输入依次对应 `Q`、`E`、`R`。两帧之间的一次短按可同时产生按下和松开 |
 | `PlaceholderPlayer.position` / `body` | 位置取 Arcade 碰撞体中心。动作系统将它作为瞄准原点，速度用 px/s |
 | `WeaponMount.update(origin, aim, grip?)` | 长剑贴图的握柄对齐可选的手心世界坐标。未传入时从物理中心沿瞄准方向偏移配置距离。旋转始终取单位瞄准向量的弧度角，贴图默认朝世界 +X |
-| `Damageable.takeDamage({ amount, sourceId })` | 接收正有限伤害，返回实际扣血、当次是否击败与剩余生命值。零血木桩保留碰撞，可用 `R` 重置 |
+| `Damageable.takeDamage({ amount, sourceId })` | 接收正有限伤害，返回实际扣血、当次是否击败与剩余生命值。零血木桩保留碰撞，可用 `T` 重置 |
 | `GameScene.targets` | 训练木桩数组。可将木桩的 `collider` 用作命中检测对象，再调用受击接口 |
 | `GameScene.setPlayerHealth(health)` | 同步角色生命值快照到 HUD |
 
@@ -46,11 +46,11 @@
 | `target:damaged` | `{ targetId, request, result }` | 木桩实际扣血后 → 木头响声 |
 | `pause:changed` | `boolean` | `GameScene` → 暂停遮罩 |
 
-`Esc`、`R`、`F2` 和 `M` 由 `UIScene` 路由。训练营右上角的返回按钮与 `M` 共用菜单入口。暂停期间 UI 继续运行，玩法按键状态清空。`R` 停止 UI 并重启玩法场景，双方的关闭回调注销事件订阅及输入监听，Phaser 释放本轮场景对象与物理碰撞器。音频管理器释放本轮仍在播放的声音。
+`Esc`、`T`、`F2` 和 `M` 由 `UIScene` 路由。训练营右上角的返回按钮与 `M` 共用菜单入口。暂停期间 UI 继续运行，玩法按键状态清空。`T` 停止 UI 并重启玩法场景，双方的关闭回调注销事件订阅及输入监听，Phaser 释放本轮场景对象与物理碰撞器。音频管理器释放本轮仍在播放的声音。
 
 ## 后续分工
 
-成员 A 接管 `player/` 和 `weapons/`，随正式逻辑加入 `combat/`、`skills/` 和 `upgrades/`。当前技能键按 V0.1 规格使用 `J/K/L`。正式技能键位、动作状态、命中判定、角色受伤和强化由 A 落地时与 B 核对。成员 B 继续负责场景、敌人、关卡、HUD 和资源。替换资源入口见 [素材清单](assets.md)。
+成员 A 接管 `player/` 和 `weapons/`，随正式逻辑加入 `combat/`、`skills/` 和 `upgrades/`。技能效果、动作状态、命中判定、角色受伤和强化由 A 落地时与 B 核对。成员 B 继续负责场景、敌人、关卡、HUD 和资源。替换资源入口见 [素材清单](assets.md)。
 
 ## 第一关
 
@@ -64,4 +64,4 @@
 | [AcademySlash.ts](../src/levels/AcademySlash.ts) | 首关简化挥剑，通过 `Damageable.takeDamage` 结算，单次挥剑对同一目标最多扣血一次 |
 | [AcademyHud.ts](../src/ui/AcademyHud.ts) | 波次、生命、暂停、失败和强化菜单。卡片选中状态只在当前弹窗内使用 |
 
-场景暂停时冻结物理、战斗计时与补间，清空玩家输入。波次结束时清空物理敌人组，当前场景复用组碰撞器。场景关闭时注销输入监听，Phaser 释放剩余场景对象、补间及碰撞器。第一关和训练场的 `R` 均重建当前玩法现场，`M` 返回菜单。
+场景暂停时冻结物理、战斗计时与补间，清空玩家输入。波次结束时清空物理敌人组，当前场景复用组碰撞器。场景关闭时注销输入监听，Phaser 释放剩余场景对象、补间及碰撞器。第一关和训练场的 `T` 均重建当前玩法现场，`M` 返回菜单。

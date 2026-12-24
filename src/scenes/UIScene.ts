@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { restartKey } from "../core/keyBindings";
 import { TrainingHud } from "../ui/TrainingHud";
 import { DebugPanel } from "../ui/DebugPanel";
 import { button } from "../ui/academyWidgets";
@@ -21,7 +22,7 @@ export class UIScene extends Phaser.Scene {
 
     const keyboard = this.input.keyboard!;
     keyboard.addKey("ESC").on("down", () => gameplay.togglePause());
-    keyboard.addKey("R").on("down", () => gameplay.restartTraining());
+    keyboard.addKey(restartKey).on("down", () => gameplay.restartTraining());
     keyboard.addKey("F2").on("down", () => this.debug.toggle());
     const returnToMenu = () => {
       gameplay.scene.stop();

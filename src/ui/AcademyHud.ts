@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { HealthState } from "../core/contracts";
+import { restartKey, skillKeys } from "../core/keyBindings";
 import { button, label, palette } from "./academyWidgets";
 
 const rewards = [
@@ -33,7 +34,8 @@ export class AcademyHud {
     scene.add.rectangle(81, 678, 134, 7, palette.blue).setOrigin(0, 0.5).setDepth(11);
     this.healthFill = scene.add.rectangle(81, 678, 134, 7, palette.sky).setOrigin(0, 0.5).setDepth(12);
     this.healthText = label(scene, 289, 678, "", 14).setOrigin(1, 0.5).setDepth(11);
-    label(scene, 1002, 678, "WASD 移动    左键 挥剑    Esc 暂停    R 重开    M 菜单",
+    label(scene, 1002, 678,
+      `WASD 移动   左键 挥剑   ${skillKeys.join("/")} 技能预留   Esc 暂停   ${restartKey} 重开   M 菜单`,
       14, palette.text).setOrigin(0.5).setDepth(11);
   }
 
@@ -62,7 +64,7 @@ export class AcademyHud {
     const panel = scene.add.rectangle(640, 360, width, height, palette.ink).setStrokeStyle(1, palette.line);
     const top = 360 - height / 2;
     const title = kind === "pause" ? "行动暂停" : clear ? "日曜广场已清理" : "挑战失败";
-    const subtitle = kind === "pause" ? "Esc 继续挑战" : clear ? "选择一项强化" : "按 R 重新挑战";
+    const subtitle = kind === "pause" ? "Esc 继续挑战" : clear ? "选择一项强化" : `按 ${restartKey} 重新挑战`;
     const heading = label(scene, 640, top + 37, title, 32, palette.text, true).setOrigin(0.5);
     const hint = label(scene, 640, top + 77, subtitle, 16, palette.muted).setOrigin(0.5);
     this.overlay = scene.add.container(0, 0, [shade, panel, heading, hint]).setDepth(20);

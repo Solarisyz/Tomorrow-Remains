@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { HealthState } from "../core/contracts";
+import { restartKey, skillKeys } from "../core/keyBindings";
 
 const font = "Segoe UI, Microsoft YaHei, sans-serif";
 
@@ -11,7 +12,7 @@ export class TrainingHud {
   constructor(private readonly scene: Phaser.Scene) {
     const title = this.label(56, 6, "Tomorrow Remains", 24, "#f2eee6").setFontStyle("bold");
     this.label(title.x + title.width + 16, 12, "训练场", 15, "#9fadc2");
-    this.label(1224, 12, "WASD 移动与转向    ·    鼠标瞄准    ·    Esc 暂停    ·    R 重开    ·    F2 调试",
+    this.label(1224, 12, `WASD 移动与转向    ·    鼠标瞄准    ·    Esc 暂停    ·    ${restartKey} 重开    ·    F2 调试`,
       15, "#e7edf5").setOrigin(1, 0);
 
     const graphics = scene.add.graphics();
@@ -25,9 +26,7 @@ export class TrainingHud {
       ["左键", "普通攻击"],
       ["右键", "特殊攻击"],
       ["Space", "闪避"],
-      ["J", "技能"],
-      ["K", "技能"],
-      ["L", "技能"],
+      ...skillKeys.map((key) => [key, "技能"]),
     ];
     this.label(582, 638, "动作键 · 输入预留", 13, "#a8b6c9");
     slots.forEach(([key, label], index) => {
@@ -41,7 +40,7 @@ export class TrainingHud {
     const shade = scene.add.rectangle(640, 360, 1280, 720, 0x070c16, 0.74);
     const panel = scene.add.rectangle(640, 360, 344, 134, 0x192538).setStrokeStyle(1, 0x647893);
     const pauseTitle = this.label(640, 334, "训练暂停", 29, "#f4e8d6").setOrigin(0.5);
-    const controls = this.label(640, 381, "Esc 继续    ·    R 重开", 16, "#bac8dc").setOrigin(0.5);
+    const controls = this.label(640, 381, `Esc 继续    ·    ${restartKey} 重开`, 16, "#bac8dc").setOrigin(0.5);
     this.pauseOverlay = scene.add.container(0, 0, [shade, panel, pauseTitle, controls]).setDepth(20).setVisible(false);
   }
 

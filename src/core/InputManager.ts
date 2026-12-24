@@ -1,8 +1,14 @@
 import Phaser from "phaser";
 import type { GameplayAction, InputSnapshot, Point } from "./contracts";
 import { ActionButtons, normalize } from "./inputState";
+import { skillKeys } from "./keyBindings";
 
-const keyboardActions = { SPACE: "dodge", J: "skill1", K: "skill2", L: "skill3" } as const;
+const keyboardActions = {
+  SPACE: "dodge",
+  [skillKeys[0]]: "skill1",
+  [skillKeys[1]]: "skill2",
+  [skillKeys[2]]: "skill3",
+} as const;
 const mouseActions: Readonly<Partial<Record<number, GameplayAction>>> = { 0: "attack", 2: "weaponSpecial" };
 
 export class InputManager {
