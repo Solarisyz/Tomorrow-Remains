@@ -1,4 +1,7 @@
 import type Phaser from "phaser";
+import dodgeUrl from "../assets/characters/e/dodge.png";
+import verticalAttackUrl from "../assets/characters/e/vertical-attack.png";
+import attackUrl from "../assets/characters/e/attack.png";
 import playerUrl from "../assets/trainee.png";
 import swordUrl from "../assets/weapons/arc-sword.png";
 import academyUrl from "../assets/levels/academy-plaza.png";
@@ -28,6 +31,9 @@ export const textures = {
   player: "trainee",
   characterEIdle: "character-e-idle",
   characterEIdle8: "character-e-idle-8",
+  characterEDodge: "character-e-dodge",
+  characterEVerticalAttack: "character-e-vertical-attack",
+  characterEAttack: "character-e-attack",
   characterERun: "character-e-run",
   sword: "training-sword",
   dummy: "training-dummy",
@@ -37,6 +43,9 @@ export const sounds = { woodHit: "wood-hit" } as const;
 export type SoundKey = typeof sounds[keyof typeof sounds];
 
 export function preloadAssets(loader: Phaser.Loader.LoaderPlugin): void {
+  loader.image(textures.characterEDodge, dodgeUrl);
+  loader.image(textures.characterEVerticalAttack, verticalAttackUrl);
+  loader.image(textures.characterEAttack, attackUrl);
   loader.image(textures.player, playerUrl);
   loader.image(textures.academy, academyUrl);
   if (characterEIdle8Url) {

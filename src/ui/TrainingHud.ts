@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { HealthState } from "../core/contracts";
-import { restartKey, skillKeys } from "../core/keyBindings";
+import { restartKey } from "../core/keyBindings";
 
 const font = "Segoe UI, Microsoft YaHei, sans-serif";
 
@@ -12,7 +12,7 @@ export class TrainingHud {
   constructor(private readonly scene: Phaser.Scene) {
     const title = this.label(56, 6, "Tomorrow Remains", 24, "#f2eee6").setFontStyle("bold");
     this.label(title.x + title.width + 16, 12, "训练场", 15, "#9fadc2");
-    this.label(1224, 12, `WASD 移动与转向    ·    鼠标瞄准    ·    Esc 暂停    ·    ${restartKey} 重开    ·    F2 调试`,
+    this.label(1224, 12, `WASD / 方向键 移动转向    ·    左键 向前攻击    ·    Esc 暂停    ·    ${restartKey} 重开    ·    F3 调试`,
       15, "#e7edf5").setOrigin(1, 0);
 
     const graphics = scene.add.graphics();
@@ -23,18 +23,16 @@ export class TrainingHud {
     this.healthText = this.label(300, 637, "", 14, "#def7ee").setOrigin(1, 0);
 
     const slots = [
-      ["左键", "普通攻击"],
-      ["右键", "特殊攻击"],
-      ["Space", "闪避"],
-      ...skillKeys.map((key) => [key, "技能"]),
+      ["左键 / J", "三段斩"], ["空格 / Shift", "闪避"], ["R", "重置木桩"],
     ];
-    this.label(582, 638, "动作键 · 输入预留", 13, "#a8b6c9");
+    this.label(390, 637, "长剑   /   突刺  →  上挑斩  →  下劈", 15, "#9fbed6");
+    this.label(390, 663, "逐次按下攻击，可提前输入下一段", 14, "#a8b6c9");
     slots.forEach(([key, label], index) => {
-      const left = 582 + index * 109;
-      graphics.fillStyle(0x141e2d).fillRoundedRect(left, 660, 97, 30, 5);
-      graphics.lineStyle(1, 0x28384f).strokeRoundedRect(left, 660, 97, 30, 5);
-      const keyText = this.label(left + 8, 666, key, 14, "#dcbd92");
-      this.label(left + keyText.width + 15, 666, label, 13, "#97a6bf");
+      const left = 750 + index * 162;
+      graphics.fillStyle(0x162638).fillRoundedRect(left, 642, 150, 40, 6);
+      graphics.lineStyle(1, 0x364d64).strokeRoundedRect(left, 642, 150, 40, 6);
+      this.label(left + 12, 652, key, 15, "#f2cd96");
+      this.label(left + 138, 652, label, 15, "#bcd6e8").setOrigin(1, 0);
     });
 
     const shade = scene.add.rectangle(640, 360, 1280, 720, 0x070c16, 0.74);

@@ -1,8 +1,11 @@
 import Phaser from "phaser";
+import { Dodge } from "../combat/Dodge";
+import { combatConfig } from "../config/combat";
 import { academy } from "../config/academy";
 import config from "../config/game.json";
 import { textures } from "../core/assets";
 import { Health } from "../core/Health";
+import { initialFacing } from "../core/inputState";
 import { InputManager } from "../core/InputManager";
 import { restartKey } from "../core/keyBindings";
 import { AcademyRobot } from "../enemies/AcademyRobot";
@@ -19,6 +22,7 @@ export class AcademyScene extends Phaser.Scene {
   private weapon!: WeaponMount;
   private inputManager!: InputManager;
   private health!: Health;
+  private dodge!: Dodge;
   private slash!: AcademySlash;
   private hud!: AcademyHud;
   private markers!: Phaser.GameObjects.Graphics;
@@ -49,13 +53,14 @@ export class AcademyScene extends Phaser.Scene {
     this.markers = this.add.graphics().setDepth(-1);
     this.player = new PlaceholderPlayer(this);
     this.player.body.reset(academy.spawn.x, academy.spawn.y);
-    this.player.syncVisual({ x: 0, y: -1 });
+    this.player.syncVisual(initialFacing);
     this.weapon = new WeaponMount(this, config.player.weaponOffset);
-    this.weapon.update(this.player.position, { x: 0, y: -1 }, this.player.weaponGrip);
+    this.weapon.update(this.player.position, initialFacing, this.player.weaponGrip);
     this.robots = this.physics.add.group({ collideWorldBounds: true });
     this.physics.add.collider(this.player.collider, this.robots);
     this.physics.add.collider(this.robots, this.robots);
     this.inputManager = new InputManager(this);
+    this.dodge = new Dodge();
     this.slash = new AcademySlash(this);
     this.hud = new AcademyHud(this, {
       resume: () => this.togglePause(),
@@ -84,11 +89,24 @@ export class AcademyScene extends Phaser.Scene {
     }
 
     const input = this.inputManager.sample(this.player.position);
-    this.player.move(input);
-    const bladeAim = this.slash.update(this.elapsed, this.player.position, input, this.enemies);
-    this.player.syncVisual(input.aim);
-    this.weapon.update(this.player.position, bladeAim, this.player.weaponGrip);
-    this.player.sprite.setAlpha(this.elapsed < this.graceUntil ? 0.68 : 1);
+    const world = this.physics.world;
+    if (this.dodge.direction) {
+      this.dodge.advance(world.stepsLastFrame / world.fps);
+    } else if (input.buttons.dodge.pressed && this.slash.cancelForDodge(this.elapsed)) {
+      this.dodge.start(input);
+    }
+
+    const direction = this.dodge.direction;
+    if (!direction) this.slash.update(this.elapsed, this.player.position, input, this.enemies);
+    this.player.move(input, direction ?? this.slash.facing, direction, this.slash.isAttacking(this.elapsed));
+    this.player.syncVisual(this.slash.facing, this.slash.pose, this.dodge.progress);
+    this.weapon.sprite.setVisible(!direction);
+    if (!direction) {
+      this.weapon.update(this.player.position, this.slash.facing, this.player.weaponGrip, this.slash.pose);
+      this.slash.drawTrail(this.elapsed, this.weapon.tip);
+    }
+    this.player.sprite.setAlpha(this.dodge.isInvulnerable ? 0.8 + 0.15 * Math.cos(this.dodge.elapsed * 60)
+      : this.elapsed < this.graceUntil ? 0.68 : 1);
     if (this.phase !== "combat") return;
 
     let alive = 0;
@@ -96,7 +114,7 @@ export class AcademyScene extends Phaser.Scene {
       if (enemy.health.current === 0) continue;
       alive++;
       const damage = enemy.update(this.elapsed, this.player.position);
-      if (damage > 0 && this.elapsed >= this.graceUntil) this.damagePlayer(damage, enemy.id);
+      if (damage > 0 && !this.dodge.isInvulnerable && this.elapsed >= this.graceUntil) this.damagePlayer(damage, enemy.id);
       if (this.health.state.current === 0) return;
     }
     if (alive !== this.remaining) {
@@ -181,6 +199,11 @@ export class AcademyScene extends Phaser.Scene {
       this.inputManager.reset();
       this.hud.hideOverlay();
       this.tweens.resumeAll();
+      const direction = this.dodge.direction;
+      if (direction) {
+        const speed = config.player.moveSpeed * combatConfig.dodgeSpeedMultiplier;
+        this.player.body.setVelocity(direction.x * speed, direction.y * speed);
+      }
       this.physics.world.resume();
     }
   }

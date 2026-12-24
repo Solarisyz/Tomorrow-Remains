@@ -15,12 +15,10 @@
     "weaponOffset": 21
   },
   "dummy": {
-    "maxHealth": 120,
+    "maxHealth": 1000,
     "body": { "width": 34, "height": 30 },
     "positions": [
-      { "x": 446, "y": 285 },
-      { "x": 640, "y": 250 },
-      { "x": 834, "y": 285 }
+      { "x": 640, "y": 316 }
     ]
   },
   "audio": { "hitVolume": 0.25 }

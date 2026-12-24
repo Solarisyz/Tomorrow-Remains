@@ -23,6 +23,10 @@ export class UIScene extends Phaser.Scene {
     const keyboard = this.input.keyboard!;
     keyboard.addKey("ESC").on("down", () => gameplay.togglePause());
     keyboard.addKey(restartKey).on("down", () => gameplay.restartTraining());
+    keyboard.addKey("R").on("down", () => {
+      gameplay.resetTargets();
+    });
+    keyboard.addKey("F3").on("down", () => this.debug.toggle());
     keyboard.addKey("F2").on("down", () => this.debug.toggle());
     const returnToMenu = () => {
       gameplay.scene.stop();
@@ -32,16 +36,19 @@ export class UIScene extends Phaser.Scene {
     button(this, 1154, 64, 140, "返回菜单 · M", returnToMenu);
     const offHealth = gameplay.gameEvents.on("player:health", (health) => hud.showHealth(health));
     const offPause = gameplay.gameEvents.on("pause:changed", (paused) => hud.showPaused(paused));
+    // UI 场景可能先于玩法场景更新，等本帧战斗结算后再绘制判定。
+    this.game.events.on(Phaser.Core.Events.POST_STEP, this.updateDebug, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.POST_STEP, this.updateDebug, this);
       offHealth();
       offPause();
     });
   }
 
-  update(time: number): void {
+  private updateDebug(time: number): void {
     this.debug.update(
       time, this.game.loop.actualFps, this.gameplay.player.position,
-      this.gameplay.physics.world.bounds, this.gameplay.collisionBodies,
+      this.gameplay.physics.world.bounds, this.gameplay.collisionBodies, this.gameplay.combat, this.gameplay.targets[0], this.gameplay.lastHit,
     );
   }
 }

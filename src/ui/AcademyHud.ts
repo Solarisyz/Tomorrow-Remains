@@ -23,7 +23,7 @@ export class AcademyHud {
     const frame = scene.add.graphics().setDepth(10);
     frame.fillStyle(palette.ink, 0.96).fillRoundedRect(26, 24, 250, 72, 12)
       .fillRoundedRect(870, 24, 384, 72, 12).fillRoundedRect(26, 655, 278, 45, 9)
-      .fillRoundedRect(751, 655, 503, 45, 9);
+      .fillRoundedRect(611, 655, 643, 45, 9);
     frame.fillStyle(palette.sky).fillRect(41, 39, 3, 40);
     label(scene, 54, 35, "第一关  /  科技学园", 13, palette.aqua, true).setDepth(11);
     label(scene, 53, 52, "日曜广场", 26, palette.text, true).setDepth(11);
@@ -34,8 +34,8 @@ export class AcademyHud {
     scene.add.rectangle(81, 678, 134, 7, palette.blue).setOrigin(0, 0.5).setDepth(11);
     this.healthFill = scene.add.rectangle(81, 678, 134, 7, palette.sky).setOrigin(0, 0.5).setDepth(12);
     this.healthText = label(scene, 289, 678, "", 14).setOrigin(1, 0.5).setDepth(11);
-    label(scene, 1002, 678,
-      `WASD 移动   左键 挥剑   ${skillKeys.join("/")} 技能预留   Esc 暂停   ${restartKey} 重开   M 菜单`,
+    label(scene, 932, 678,
+      `WASD 移动转向   左键 向前挥剑   Space/Shift 闪避   ${skillKeys.join("/")} 技能预留   Esc 暂停   ${restartKey} 重开   M 菜单`,
       14, palette.text).setOrigin(0.5).setDepth(11);
   }
 

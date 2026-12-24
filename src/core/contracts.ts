@@ -15,6 +15,7 @@ export interface ButtonState {
 export interface InputSnapshot {
   readonly move: Point;
   readonly pointerWorld: Point | null;
+  /** 最后一次非零移动方向，与鼠标世界坐标无关。 */
   readonly aim: Point;
   readonly buttons: Readonly<Record<GameplayAction, ButtonState>>;
 }
