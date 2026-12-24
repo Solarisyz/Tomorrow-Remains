@@ -59,6 +59,8 @@
 
 [StoryAudio.ts](../src/story/StoryAudio.ts) 在进入序幕时预载音轨。背景事件触发开场空气声和校园铃声，日常音乐按场景时钟延后进入。序幕结束时音乐淡出，场景关闭时释放声音实例和推进输入监听。
 
+[全局音量控件](../src/ui/masterVolume.ts) 直接调节 Phaser 游戏实例的主音量，适用于正在播放和随后创建的音乐与音效。浏览器本地存储保留最近设置，场景切换时沿用该音量。
+
 [MissionScene.ts](../src/scenes/MissionScene.ts) 从同一数据文件读取委托信息，确认出勤后启动 `SkyGardenScene`。主菜单也有空中庭院与训练营的独立入口。空中庭院使用现有 `InputSnapshot`、`PlaceholderPlayer`、`WeaponMount.update`、`Health` 与 `Damageable` 约定。
 
 | 模块 | 职责 |

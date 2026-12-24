@@ -36,7 +36,7 @@ export class StoryAudio {
     this.play(tracks.bell.key, { volume: 0.92 });
     this.scene.time.delayedCall(musicDelayMs, () => {
       this.music = this.play(tracks.music.key, { loop: true, volume: 0 });
-      this.fade(this.music, 0.56, 540);
+      this.fade(this.music, 0.24, 540);
     });
   }
 

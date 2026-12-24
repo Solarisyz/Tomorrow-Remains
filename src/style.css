@@ -4,16 +4,49 @@
 }
 
 body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100dvh;
   margin: 0;
 }
 
 #game {
   width: 100%;
-  height: 100dvh;
   overflow: hidden;
 }
 
 #game canvas {
   display: block;
   touch-action: none;
+}
+
+.game-controls {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 0 18px;
+  border-top: 1px solid #2d465a;
+  background: #101e2b;
+  color: #eaf7ff;
+  font: 13px system-ui, sans-serif;
+}
+
+#master-volume {
+  width: min(150px, 34vw);
+  margin: 0;
+  accent-color: #82dbea;
+  cursor: pointer;
+}
+
+#master-volume:focus-visible {
+  outline: 2px solid #82dbea;
+  outline-offset: 3px;
+}
+
+#master-volume-value {
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }

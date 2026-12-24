@@ -87,13 +87,13 @@
 
 通讯胸像在 [StoryDialogue.ts](../src/ui/StoryDialogue.ts) 中按通话窗口裁切。活动室对话时，背景与立绘之间叠加一层轻微暗色，以突出人物和字幕。
 
-开场空气声、校铃、日常音乐和手机通知音均由 OpenAI Sound 根据第一章演出要求生成，供 Demo 试听。发布许可与署名要求待核实，按占位素材管理。游戏使用由 48 kHz、16-bit 立体声 WAV 转码的 MP3，由序幕场景按需加载。
+开场空气声、校铃和手机通知音由 OpenAI Sound 根据第一章演出要求生成，由 48 kHz、16-bit 立体声 WAV 转码为 MP3，按 Demo 占位素材管理。序幕场景按需加载音轨。
 
 | 文件 | 处理和用途 |
 |---|---|
 | [opening-air.mp3](../src/assets/audio/story/opening-air.mp3) | 提升原始环境声电平并交叉淡化首尾，在开场背景下低音量循环 |
 | [school-bell.mp3](../src/assets/audio/story/school-bell.mp3) | 明亮的校园广播下课铃，保留两组铃声及回响，在学园全景显现时播放一次 |
-| [campus-afternoon.mp3](../src/assets/audio/story/campus-afternoon.mp3) | 钢琴、木吉他风格的日常伴奏，首尾短淡化，铃声过后循环播放至序幕结束 |
+| [campus-afternoon.mp3](../src/assets/audio/story/campus-afternoon.mp3) | KK 作曲的[《昼下がり気分》](https://opentracks.com/en/bgm/detail/4695)，用户提供的 44.1 kHz 立体声 MP3。保留原音频，移除文件内嵌封面。铃声过后淡入，循环播放至序幕结束。使用条件见 [OpenTracks 音频素材许可](https://opentracks.com/en/help/articles/license/) |
 | [phone-notice.mp3](../src/assets/audio/story/phone-notice.mp3) | 真帆发来通讯时播放一次，跟随通讯窗口亮起 |
 
 修边提示词原文

@@ -9,6 +9,11 @@
   </head>
   <body>
     <main id="game" aria-label="Tomorrow Remains 游戏画面"></main>
+    <footer class="game-controls" aria-label="游戏设置">
+      <label for="master-volume">全局音量</label>
+      <input id="master-volume" type="range" min="0" max="100" value="100" />
+      <span id="master-volume-value" aria-hidden="true">100%</span>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
