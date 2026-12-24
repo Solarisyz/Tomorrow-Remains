@@ -50,7 +50,7 @@ export class AcademyScene extends Phaser.Scene {
     this.player.body.reset(academy.spawn.x, academy.spawn.y);
     this.player.syncVisual({ x: 0, y: -1 });
     this.weapon = new WeaponMount(this, config.player.weaponOffset);
-    this.weapon.update(this.player.position, { x: 0, y: -1 });
+    this.weapon.update(this.player.position, { x: 0, y: -1 }, this.player.weaponGrip);
     this.robots = this.physics.add.group({ collideWorldBounds: true });
     this.physics.add.collider(this.player.collider, this.robots);
     this.physics.add.collider(this.robots, this.robots);
@@ -86,7 +86,7 @@ export class AcademyScene extends Phaser.Scene {
     this.player.move(input);
     const bladeAim = this.slash.update(this.elapsed, this.player.position, input, this.enemies);
     this.player.syncVisual(input.aim);
-    this.weapon.update(this.player.position, bladeAim);
+    this.weapon.update(this.player.position, bladeAim, this.player.weaponGrip);
     this.player.sprite.setAlpha(this.elapsed < this.graceUntil ? 0.68 : 1);
     if (this.phase !== "combat") return;
 

@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { TrainingHud } from "../ui/TrainingHud";
 import { DebugPanel } from "../ui/DebugPanel";
+import { button } from "../ui/academyWidgets";
 import type { GameScene } from "./GameScene";
 import { sceneKeys } from "./sceneKeys";
 
@@ -22,10 +23,12 @@ export class UIScene extends Phaser.Scene {
     keyboard.addKey("ESC").on("down", () => gameplay.togglePause());
     keyboard.addKey("R").on("down", () => gameplay.restartTraining());
     keyboard.addKey("F2").on("down", () => this.debug.toggle());
-    keyboard.addKey("M").on("down", () => {
+    const returnToMenu = () => {
       gameplay.scene.stop();
       this.scene.start(sceneKeys.menu);
-    });
+    };
+    keyboard.addKey("M").on("down", returnToMenu);
+    button(this, 1154, 64, 140, "返回菜单 · M", returnToMenu);
     const offHealth = gameplay.gameEvents.on("player:health", (health) => hud.showHealth(health));
     const offPause = gameplay.gameEvents.on("pause:changed", (paused) => hud.showPaused(paused));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

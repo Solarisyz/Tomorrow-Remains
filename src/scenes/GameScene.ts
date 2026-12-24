@@ -82,6 +82,6 @@ export class GameScene extends Phaser.Scene {
   private syncVisuals(): void {
     const { aim } = this.inputSnapshot;
     this.player.syncVisual(aim);
-    this.weapon.update(this.player.position, aim);
+    this.weapon.update(this.player.position, aim, this.player.weaponGrip);
   }
 }

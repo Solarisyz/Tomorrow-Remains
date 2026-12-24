@@ -9,10 +9,10 @@ export class TrainingHud {
   private readonly pauseOverlay: Phaser.GameObjects.Container;
 
   constructor(private readonly scene: Phaser.Scene) {
-    this.label(56, 26, "Tomorrow Remains", 24, "#f2eee6").setFontStyle("bold");
-    this.label(57, 58, "训练场", 15, "#9fadc2");
-    this.label(1224, 29, "WASD 移动    ·    鼠标瞄准", 17, "#e7edf5").setOrigin(1, 0);
-    this.label(1224, 59, "Esc 暂停    R 重开    F2 调试    M 菜单", 14, "#9fadc2").setOrigin(1, 0);
+    const title = this.label(56, 6, "Tomorrow Remains", 24, "#f2eee6").setFontStyle("bold");
+    this.label(title.x + title.width + 16, 12, "训练场", 15, "#9fadc2");
+    this.label(1224, 12, "WASD 移动与转向    ·    鼠标瞄准    ·    Esc 暂停    ·    R 重开    ·    F2 调试",
+      15, "#e7edf5").setOrigin(1, 0);
 
     const graphics = scene.add.graphics();
     graphics.lineStyle(1, 0x37465d).strokeLineShape(new Phaser.Geom.Line(56, 622, 1224, 622));
@@ -40,9 +40,9 @@ export class TrainingHud {
 
     const shade = scene.add.rectangle(640, 360, 1280, 720, 0x070c16, 0.74);
     const panel = scene.add.rectangle(640, 360, 344, 134, 0x192538).setStrokeStyle(1, 0x647893);
-    const title = this.label(640, 334, "训练暂停", 29, "#f4e8d6").setOrigin(0.5);
+    const pauseTitle = this.label(640, 334, "训练暂停", 29, "#f4e8d6").setOrigin(0.5);
     const controls = this.label(640, 381, "Esc 继续    ·    R 重开", 16, "#bac8dc").setOrigin(0.5);
-    this.pauseOverlay = scene.add.container(0, 0, [shade, panel, title, controls]).setDepth(20).setVisible(false);
+    this.pauseOverlay = scene.add.container(0, 0, [shade, panel, pauseTitle, controls]).setDepth(20).setVisible(false);
   }
 
   showHealth({ current, max }: HealthState): void {

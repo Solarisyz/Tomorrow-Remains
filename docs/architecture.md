@@ -9,7 +9,7 @@
 | `src/core/` | 输入快照、共享类型、生命值、局内事件、资源键和音频播放 |
 | `src/config/game.json` | 地图边界、出生点、速度、碰撞尺寸、生命值、挂点距离和音量 |
 | `src/levels/` | 程序化训练场、地图边界和静态障碍 |
-| `src/player/` | 训练角色移动、独立物理体和显示图像，支持替换为角色 E 的静态待机帧 |
+| `src/player/` | 训练角色移动、独立物理体和角色 E 八向显示 |
 | `src/weapons/` | 独立长剑挂点及贴图变换 |
 | `src/enemies/` | 训练木桩、静态碰撞和受击显示 |
 | `src/ui/` | 血条、动作键、暂停遮罩和调试面板 |
@@ -25,14 +25,16 @@
 | `InputManager.sample(origin)` / `GameScene.inputSnapshot` | 每次玩法更新采样一次。包括单位移动向量、鼠标世界坐标、单位瞄准方向和动作键状态。鼠标首次进入画布前坐标为 `null`，瞄准默认朝右 |
 | `InputSnapshot.buttons` | `attack`、`weaponSpecial`、`dodge`、`skill1` 到 `skill3` 分别记录 `held`、`pressed`、`released`。两帧之间的一次短按可同时产生按下和松开 |
 | `PlaceholderPlayer.position` / `body` | 位置取 Arcade 碰撞体中心。动作系统将它作为瞄准原点，速度用 px/s |
-| `WeaponMount.update(origin, aim)` | 由单位瞄准向量和配置距离计算长剑贴图的位置、弧度旋转。贴图默认朝世界 +X |
+| `WeaponMount.update(origin, aim, grip?)` | 长剑贴图的握柄对齐可选的手心世界坐标。未传入时从物理中心沿瞄准方向偏移配置距离。旋转始终取单位瞄准向量的弧度角，贴图默认朝世界 +X |
 | `Damageable.takeDamage({ amount, sourceId })` | 接收正有限伤害，返回实际扣血、当次是否击败与剩余生命值。零血木桩保留碰撞，可用 `R` 重置 |
 | `GameScene.targets` | 训练木桩数组。可将木桩的 `collider` 用作命中检测对象，再调用受击接口 |
 | `GameScene.setPlayerHealth(health)` | 同步角色生命值快照到 HUD |
 
 世界坐标以 px 表示，向右和向下为正方向。物理按 60 Hz 步进，场景时间和 `delta` 以 ms 表示。移动速度由物理积分；角色、武器和物理体可独立替换。
 
-角色 E 的透明待机帧存在时，`BootScene` 通过资源清单预载，玩家显示层选用该帧并将脚底锚点对齐阴影中心。文件缺失时选用占位贴图。`PlaceholderPlayer.position` 继续提供物理中心作为瞄准和独立长剑挂点的基准。帧路径与导出规格见 [素材清单](assets.md)。
+`BootScene` 预载角色 E 的待机图和跑步图。`PlaceholderPlayer` 根据移动向量选取朝向，松键后保留最后朝向，创建或重开时朝右下。[RunCycle](../src/player/RunCycle.ts) 按碰撞结算后的实际位移推进跑步循环，转向时延续步频。松键立即回到待机，持续顶墙时在短暂的物理步进间隔后停步。
+
+训练营和日曜广场在角色显示更新后读取 `PlaceholderPlayer.weaponGrip`，逐帧对齐剑柄。长剑由 `WeaponMount` 独立绘制，其他角色也可提供手心坐标，或使用默认偏移。瞄准与伤害判定仍以物理中心为原点。美术规格及回退顺序见 [素材清单](assets.md)。
 
 ## 局内事件和生命周期
 
@@ -44,7 +46,7 @@
 | `target:damaged` | `{ targetId, request, result }` | 木桩实际扣血后 → 木头响声 |
 | `pause:changed` | `boolean` | `GameScene` → 暂停遮罩 |
 
-`Esc`、`R`、`F2` 由 `UIScene` 路由。暂停期间 UI 继续运行，玩法按键状态清空。`R` 停止 UI 并重启玩法场景，双方的关闭回调注销事件订阅及输入监听，Phaser 释放本轮场景对象与物理碰撞器。音频管理器释放本轮仍在播放的声音。
+`Esc`、`R`、`F2` 和 `M` 由 `UIScene` 路由。训练营右上角的返回按钮与 `M` 共用菜单入口。暂停期间 UI 继续运行，玩法按键状态清空。`R` 停止 UI 并重启玩法场景，双方的关闭回调注销事件订阅及输入监听，Phaser 释放本轮场景对象与物理碰撞器。音频管理器释放本轮仍在播放的声音。
 
 ## 后续分工
 
