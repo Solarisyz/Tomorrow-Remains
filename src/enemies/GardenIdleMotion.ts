@@ -1,6 +1,7 @@
 import { gardenIdle, gardenMonsters, type GardenMonsterKind } from "../config/skyGarden";
 import type { Point } from "../core/contracts";
-import type { GardenActivityArea, GardenNavigation } from "../levels/GardenNavigation";
+import type { GardenActivityArea } from "../levels/GardenNavigation";
+import type { GardenMovement } from "../levels/GardenBattlefield";
 
 type IdlePlan =
   | { kind: "rest"; until: number }
@@ -26,7 +27,7 @@ export class GardenIdleMotion {
     this.plan = { kind: "rest", until: time + this.between(gardenIdle.settleMs) };
   }
 
-  update(time: number, from: Point, navigation: GardenNavigation, isFree: (point: Point) => boolean) {
+  update(time: number, from: Point, navigation: GardenMovement, isFree: (point: Point) => boolean) {
     const previous = this.plan;
     if (time >= previous.until) {
       if (previous.kind !== "rest") {
@@ -54,7 +55,7 @@ export class GardenIdleMotion {
     this.resume(time);
   }
 
-  private choose(time: number, from: Point, navigation: GardenNavigation, isFree: (point: Point) => boolean): IdlePlan {
+  private choose(time: number, from: Point, navigation: GardenMovement, isFree: (point: Point) => boolean): IdlePlan {
     const home = this.area.center;
     if (distance(from, home) > this.area.radius) {
       const points = navigation.route(from, home);
@@ -71,7 +72,7 @@ export class GardenIdleMotion {
     return { kind: "rest", until: time + this.between(this.profile.restMs) };
   }
 
-  private pace(from: Point, navigation: GardenNavigation, isFree: (point: Point) => boolean): Point[] | undefined {
+  private pace(from: Point, navigation: GardenMovement, isFree: (point: Point) => boolean): Point[] | undefined {
     const first = this.random() < 0.5 ? -1 : 1;
     const points: Point[] = [];
     for (const side of [first, -first]) {
@@ -88,7 +89,7 @@ export class GardenIdleMotion {
     if (points.length) return points;
   }
 
-  private roam(from: Point, navigation: GardenNavigation, isFree: (point: Point) => boolean): Point[] | undefined {
+  private roam(from: Point, navigation: GardenMovement, isFree: (point: Point) => boolean): Point[] | undefined {
     const { center, radius } = this.area;
     for (let attempt = 0; attempt < 8; attempt++) {
       const angle = this.random() * Math.PI * 2;

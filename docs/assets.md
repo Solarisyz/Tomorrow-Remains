@@ -94,6 +94,9 @@
 | [floating-school-corridor.png](../src/assets/levels/floating-school-corridor.png) | 断裂走廊、西翼至东翼的南侧通路 |
 | [floating-school-classroom.png](../src/assets/levels/floating-school-classroom.png) | 漂浮的教室陈设和窗外倒悬的晴海市 |
 | [floating-school-lab.png](../src/assets/levels/floating-school-lab.png) | 晶化地面、稳定节点及通往上层的裂口 |
+| [school-prism-guard-views.png](../src/assets/levels/school-prism-guard-views.png) | 2172 × 724 RGBA PNG，棱镜卫士正面、朝左侧面与背面。朝右镜像侧面，帧裁切、脚底支点和缩放见 [assets.ts](../src/core/assets.ts) |
+
+棱镜卫士的运行时图集由 OpenAI 内置图像工具根据仓库提供的[正面](../art/reference/monsters/m4/PrismGuard_C_Front.png)、[侧面](../art/reference/monsters/m4/PrismGuard_C_Side.png)及[背面](../art/reference/monsters/m4/PrismGuard_C_Back.png)参考生成。沿用白色装甲和琥珀晶盾，透明底，地面影子由运行时绘制。按 Demo 占位素材管理。
 
 ### 地图生成提示词
 
@@ -118,6 +121,10 @@
 晶化实验区
 
 > Map: split-level science lab and stable anchor room, top-down orthographic cutaway. One broad rectangular playable science lab platform with x13–88% y33–82% floor. Left edge and rear have low cabinets, glass sample vials and neatly integrated white lab benches hugging walls. The entire MIDDLE of the walkable floor has been replaced by an extensive FLUSH flat sheet of transparent faceted ice-blue crystal fused to pearl tiles, pale and legible, with visible slab beneath it. Upper left wall has lab doorway. On the right half of the back wall at x75% y30% show a distinct tall thin vertical space rift of icy white-lavender light, revealing a separate offset upper school landing visible through the tear; dark violet clouds beyond. Small compact floor-mounted technical anchor on the right side near the rift with a turquoise ring, no other main objects in the middle. Magical sci-fi refractions, spare blue-violet atmosphere and clear continuous route across the solid crystal floor.
+
+### 棱镜卫士图集提示词
+
+> Use the three supplied images as exact design and pose references for the same Prism Guard. Image 1 front, image 2 left-facing side, image 3 back. Produce one horizontal three-panel sprite atlas on genuinely transparent alpha, no panels/lines/text, measured uniform full figure height and consistent baseline, generous gutters with each full figure contained in its own third. Left third front, centre third exact profile facing left, right third back. Reproduce faithfully the angular pearl white floating plates, three-part broken halo, amber faceted chest core, vertically held paired oval crystal shields and pointed leg plates. Keep the strong amber backlighting in the spaces between pieces, and preserve the clean anime linework and restrained shading. Clear every background and ground shadow and retain transparent space in the gaps between pieces. No base, shader halo, border, gray field, checkerboard pattern, contact shadow, props, labels or characters besides the three views of this exact guard.
 
 ## 第一章序幕
 

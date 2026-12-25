@@ -9,6 +9,7 @@ import gardenSkyUrl from "../assets/levels/garden-sky.png";
 import gardenDrifterUrl from "../assets/levels/garden-drifter-views.png";
 import gardenShardfangUrl from "../assets/levels/garden-shardfang-views.png";
 import gardenBellflowerUrl from "../assets/levels/garden-bellflower-views.png";
+import schoolPrismGuardUrl from "../assets/levels/school-prism-guard-views.png";
 import gardenFixturesUrl from "../assets/levels/garden-fixtures.png";
 import dummyUrl from "../assets/training-dummy.png";
 import hitUrl from "../assets/wood-hit.wav";
@@ -96,6 +97,15 @@ export const gardenMonsterArt = {
       front: [25, 177, 518, 635, 246, 631],
       side: [543, 179, 414, 633, 174, 629],
       back: [977, 171, 537, 641, 280, 637],
+    },
+  },
+  p: {
+    key: "school-prism-guard-views", url: schoolPrismGuardUrl, sideFacing: "left",
+    scale: 0.112, shadowWidth: 62, barOffset: 80,
+    frames: {
+      front: [0, 0, 724, 724, 369, 690],
+      side: [724, 0, 724, 724, 330, 684],
+      back: [1448, 0, 724, 724, 340, 690],
     },
   },
 } as const satisfies Record<GardenMonsterKind, GardenMonsterArt>;

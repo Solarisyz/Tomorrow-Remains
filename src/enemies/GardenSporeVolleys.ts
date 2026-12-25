@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import { gardenMonsters, gardenSpores } from "../config/skyGarden";
 import type { Point } from "../core/contracts";
 import { attackContact, attackPathPoint, type GardenAttackPath } from "../levels/gardenAttackPath";
-import type { SkyGardenMap } from "../levels/SkyGardenMap";
+import type { GardenBattlefield } from "../levels/GardenBattlefield";
 
 type Volley = {
   started: number;
@@ -23,7 +23,7 @@ export class GardenSporeVolleys {
     this.volleys.push({ started, distance: 0, paths: paths.filter(path => path.length > 0), connected: false });
   }
 
-  update(time: number, player: Point, map: SkyGardenMap, hit: (damage: number) => void): void {
+  update(time: number, player: Point, map: GardenBattlefield, hit: (damage: number) => void): void {
     this.marks.clear();
     const { speed, hitRadius, radius } = gardenSpores;
     const { color, damage } = gardenMonsters.b;

@@ -1,7 +1,7 @@
 import { gardenMonsterSpacing as spacing } from "../config/skyGarden";
 import type { Point } from "../core/contracts";
 import { normalize } from "../core/inputState";
-import type { GardenNavigation } from "../levels/GardenNavigation";
+import type { GardenMovement } from "../levels/GardenBattlefield";
 
 type Neighbor = { readonly id: string; readonly position: Point };
 
@@ -40,7 +40,7 @@ export function gardenCrowd(self: Neighbor, neighbors: readonly Neighbor[]) {
 }
 
 export function gardenSteer(
-  navigation: GardenNavigation, from: Point, destination: Point | undefined, push: Point, speed: number,
+  navigation: GardenMovement, from: Point, destination: Point | undefined, push: Point, speed: number,
 ): Point {
   const strength = Math.min(1, Math.hypot(push.x, push.y));
   const away = normalize(push.x, push.y);
@@ -72,7 +72,7 @@ export function gardenSteer(
 }
 
 export function gardenRetreat(
-  navigation: GardenNavigation, from: Point, toward: Point, player: Point, distance: number, standOff: number,
+  navigation: GardenMovement, from: Point, toward: Point, player: Point, distance: number, standOff: number,
 ): Point | undefined {
   const away = { x: -toward.x, y: -toward.y };
   const step = Math.min(56, Math.max(spacing.probe, standOff - distance));

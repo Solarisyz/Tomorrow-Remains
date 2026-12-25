@@ -105,4 +105,8 @@
 
 空中庭院最后一个出口将当前生命值交给 [FloatingSchoolScene.ts](../src/scenes/FloatingSchoolScene.ts)。休息站选项确认后，用 `schoolArrival` 章节片段启动 `StoryScene`。片段使用已加载的教学楼入口背景，结束时把生命值和断裂走廊入口交还探索场景。
 
-[floatingSchool.ts](../src/config/floatingSchool.ts) 定义单屏图片、地面边界、静态障碍与交互点。[FloatingSchoolMap.ts](../src/levels/FloatingSchoolMap.ts) 以设计画布像素配置 Arcade 边界与碰撞。图像按进入的地图加载。探索场景复用出勤角色与长剑动作，按 `F` 时由场景根据角色中心到下一交互点的距离判断是否触发。晶化实验区在节点校准后开放天台交互。场景关闭时注销键鼠监听，由 Phaser 释放场景碰撞器。
+[floatingSchool.ts](../src/config/floatingSchool.ts) 定义单屏图片、地面边界、静态障碍、交互点和异种编组。[FloatingSchoolMap.ts](../src/levels/FloatingSchoolMap.ts) 按设计画布像素配置 Arcade 边界与碰撞。[SchoolTerrain.ts](../src/levels/SchoolTerrain.ts) 从同一组碰撞矩形生成可绕行的拐点，供寻路、视线及攻程截停使用。
+
+[SchoolEncounter.ts](../src/enemies/SchoolEncounter.ts) 管理教学楼出生预警、存活计数和波次，复用庭院的敌群警戒、错峰与命中结算。两个大场景通过 [GardenBattlefield.ts](../src/levels/GardenBattlefield.ts) 向敌人提供寻路和攻击路径。棱镜卫士使用同一异种状态机，独立配置举盾减伤、锁向盾击和后摇。玩家攻击来源由出勤场景传入，沿用现有伤害请求。
+
+地图图像按进入的地图加载。教学楼攻击调用出勤角色和长剑，交互由角色中心到下一交互点的距离触发。清空本关波次并确认残响后开放目标，晶化实验区在节点校准后再开放天台交互。暂停同时冻结战斗时钟和 Arcade Physics。场景关闭时注销键鼠监听，由 Phaser 释放场景碰撞器及特效。

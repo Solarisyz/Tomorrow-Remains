@@ -39,7 +39,7 @@ export function clipGardenAttack(
   return { ...path, length };
 }
 
-function boxEntry(origin: Point, direction: Point, min: Point, max: Point, reach: number): number {
+export function boxEntry(origin: Point, direction: Point, min: Point, max: Point, reach: number): number {
   let enter = 0;
   let exit = reach;
   for (const axis of ["x", "y"] as const) {

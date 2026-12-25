@@ -30,6 +30,8 @@ export const gardenMonsters = {
     windupMs: 680, recoveryMs: 1050, damage: 15, color: 0xd75138 },
   b: { name: "鸣铃花", hp: 145, speed: 74, range: 240,
     windupMs: 800, recoveryMs: 1400, damage: 12, color: 0xa449c8 },
+  p: { name: "棱镜卫士", hp: 178, speed: 66, range: 112,
+    windupMs: 860, recoveryMs: 1450, damage: 15, color: 0xcd821e },
 } as const;
 
 export const gardenMonsterBodySize = 24;
@@ -52,6 +54,7 @@ export const gardenIdle = {
     d: { radius: 86, speedRatio: 0.45, restMs: [700, 1600], restChance: 0.22, paceChance: 0.30 },
     s: { radius: 98, speedRatio: 0.39, restMs: [720, 1700], restChance: 0.16, paceChance: 0.53 },
     b: { radius: 68, speedRatio: 0.42, restMs: [1140, 2450], restChance: 0.47, paceChance: 0.33 },
+    p: { radius: 56, speedRatio: 0.35, restMs: [1250, 2500], restChance: 0.50, paceChance: 0.45 },
   },
 } as const;
 // 距离为世界像素，速度为世界像素/秒，命中半径以玩家物理中心为准。
@@ -62,6 +65,10 @@ export const gardenLunges = {
 export const gardenSpores = {
   count: 5, spacingDegrees: 14, reach: 310, speed: 270, radius: 6, hitRadius: 15,
   windupGapMs: 400, releaseMs: 120,
+};
+export const prismGuard = {
+  shieldHalfAngle: 52, shieldDamageRatio: 0.42, turnMs: 330,
+  reach: 116, halfWidth: 29, releaseMs: 130, windupGapMs: 900,
 };
 export type GardenMonsterKind = keyof typeof gardenMonsters;
 export type Cell = readonly [column: number, row: number];

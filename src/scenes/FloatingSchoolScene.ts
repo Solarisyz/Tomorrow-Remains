@@ -7,8 +7,11 @@ import {
 } from "../config/floatingSchool";
 import gameConfig from "../config/game.json";
 import { gardenCombat } from "../config/skyGarden";
+import type { Point } from "../core/contracts";
+import { Health } from "../core/Health";
 import { InputManager } from "../core/InputManager";
 import { restartKey } from "../core/keyBindings";
+import { SchoolEncounter } from "../enemies/SchoolEncounter";
 import { createFloatingSchoolMap } from "../levels/FloatingSchoolMap";
 import { PlaceholderPlayer } from "../player/PlaceholderPlayer";
 import { schoolDialogue } from "../story/chapterOne";
@@ -18,12 +21,15 @@ import { WeaponMount } from "../weapons/WeaponMount";
 import { sceneKeys } from "./sceneKeys";
 
 type Arrival = { stage?: SchoolStage; health?: number };
-type Phase = "exploring" | "resting" | "paused" | "complete" | "leaving";
+type Phase = "exploring" | "resting" | "reward" | "paused" | "failed" | "complete" | "leaving";
 
 export class FloatingSchoolScene extends Phaser.Scene {
   private stage: SchoolStage = "entrance";
   private phase: Phase = "exploring";
-  private health = gardenCombat.health;
+  private health!: Health;
+  private encounter?: SchoolEncounter;
+  private timeMs = 0;
+  private protectedUntil = 0;
   private stabilized = false;
   private player!: PlaceholderPlayer;
   private controls!: InputManager;
@@ -40,9 +46,13 @@ export class FloatingSchoolScene extends Phaser.Scene {
 
   init({ stage = "entrance", health = gardenCombat.health }: Arrival = {}): void {
     this.stage = stage;
-    this.health = health;
+    this.health = new Health(gardenCombat.health);
+    this.health.takeDamage({ amount: gardenCombat.health - health });
     this.phase = "exploring";
     this.stabilized = false;
+    this.encounter = undefined;
+    this.timeMs = 0;
+    this.protectedUntil = 0;
   }
 
   preload(): void {
@@ -51,8 +61,8 @@ export class FloatingSchoolScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { name, section, spawn } = this.map;
-    const walls = createFloatingSchoolMap(this, this.stage);
+    const { name, section, spawn, waves } = this.map;
+    const { walls, terrain } = createFloatingSchoolMap(this, this.stage);
     this.player = new PlaceholderPlayer(this);
     this.player.body.reset(spawn.x, spawn.y);
     this.physics.add.collider(this.player.collider, walls);
@@ -61,14 +71,21 @@ export class FloatingSchoolScene extends Phaser.Scene {
     this.feedback = new CombatFeedback(this);
     this.weapon = new WeaponMount(this, gameConfig.player.weaponOffset);
     this.hud = new ExpeditionHud(this, name, section);
-    this.hud.setHealth({ current: this.health, max: gardenCombat.health });
+    this.hud.setHealth(this.health.state);
 
     const ring = this.add.ellipse(0, 0, 42, 22, 0x183550, 0.8).setStrokeStyle(2, 0x99f0ff);
     const center = this.add.polygon(0, 0, [0, 6, 6, 0, 12, 6, 6, 12], 0xc7faff).setOrigin(0.5);
     this.marker = this.add.container(0, 0, [ring, center]).setDepth(-1);
     this.markerLabel = label(this, 0, 0, "", 15, "#edfaff", true)
       .setOrigin(0.5, 1).setBackgroundColor("#183550").setPadding(9, 4, 9, 4).setDepth(6);
-    this.placeMarker();
+    if (waves) {
+      this.marker.setVisible(false);
+      this.markerLabel.setVisible(false);
+      this.encounter = new SchoolEncounter(this, waves, walls, terrain, status => this.hud.setStatus(status),
+        this.hitEnemy, () => this.player.position);
+    } else {
+      this.placeMarker();
+    }
     this.updatePlayer(0);
 
     this.input.keyboard?.on(`keydown-${schoolInteractionKey}`, this.interact, this)
@@ -80,7 +97,14 @@ export class FloatingSchoolScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (this.phase !== "exploring") return;
+    this.timeMs += Math.min(delta, 50);
     this.updatePlayer(Math.min(delta / 1000, combatConfig.maxDelta));
+    if (this.encounter) {
+      const cleared = this.encounter.update(this.timeMs, this.hurtPlayer);
+      if (this.health.state.current === 0) this.fail();
+      else if (cleared) this.showReward();
+      return;
+    }
     this.hud.setPrompt(this.nearWaypoint ? `[${schoolInteractionKey}]  ${this.waypoint.action}` : "");
   }
 
@@ -92,8 +116,8 @@ export class FloatingSchoolScene extends Phaser.Scene {
 
   private placeMarker(): void {
     const { x, y, name } = this.waypoint;
-    this.marker.setPosition(x, y);
-    this.markerLabel.setPosition(x, y - 15).setText(name);
+    this.marker.setPosition(x, y).setVisible(true);
+    this.markerLabel.setPosition(x, y - 15).setText(name).setVisible(true);
     this.hud.setStatus(this.stabilized ? "返航坐标已同步" : `前往${name}`);
   }
 
@@ -101,30 +125,35 @@ export class FloatingSchoolScene extends Phaser.Scene {
     const input = this.controls.sample();
     const world = this.physics.world;
     const combatDt = this.combat.dodgeDirection ? world.stepsLastFrame / world.fps : dt;
-    this.combat.update(combatDt, input, this.player.position, []);
+    const origin = this.player.position;
+    const targets = this.combat.attack ? this.encounter?.targets(origin) ?? [] : [];
+    this.combat.update(combatDt, input, origin, targets);
     const { facing, dodgeDirection, attack } = this.combat;
     this.player.move(input, dodgeDirection ?? facing, dodgeDirection, !!attack);
     this.feedback.update(dt, this.combat, this.player, this.weapon);
+    if (!this.combat.isInvulnerable && this.timeMs < this.protectedUntil) {
+      this.player.sprite.setAlpha(Math.floor(this.timeMs / 65) % 2 ? 0.64 : 1);
+    }
     this.hud.setDodge(dodgeDirection ? this.combat.elapsed / combatConfig.dodgeDuration
       : Number(!attack || this.combat.canCancel));
   }
 
   private interact(event: KeyboardEvent): void {
-    if (event.repeat || this.phase !== "exploring" || !this.nearWaypoint) return;
+    if (event.repeat || this.phase !== "exploring" || this.encounter || !this.nearWaypoint) return;
 
     if (this.stage === "entrance") {
       this.phase = "resting";
       this.freezeForModal();
       this.hud.showRest(() => {
         if (this.phase !== "resting") return;
-        this.leave(() => this.scene.start(sceneKeys.story, { section: "schoolArrival", health: this.health }));
+        this.leave(() => this.scene.start(sceneKeys.story, { section: "schoolArrival", health: this.health.state.current }));
       });
       return;
     }
 
     const { next, exit } = this.map;
     if (next) {
-      this.leave(() => this.scene.restart({ stage: next, health: this.health }));
+      this.leave(() => this.scene.restart({ stage: next, health: this.health.state.current }));
     } else if (exit && !this.stabilized) {
       this.stabilized = true;
       this.hud.setPrompt("");
@@ -137,6 +166,35 @@ export class FloatingSchoolScene extends Phaser.Scene {
       this.hud.showResult("教学楼调查完成", "返航坐标已同步。裂口通往天台，下一段调查待开放。",
         this.restart, this.menu);
     }
+  }
+
+  private readonly hitEnemy = (position: Point, amount: number): void => {
+    this.feedback.hit(position, amount, this.combat.comboIndex === 3);
+  };
+
+  private readonly hurtPlayer = (damage: number): void => {
+    if (this.combat.isInvulnerable || this.timeMs < this.protectedUntil) return;
+    this.protectedUntil = this.timeMs + gardenCombat.hitProtectionMs;
+    this.hud.setHealth(this.health.takeDamage({ amount: damage }).health);
+  };
+
+  private showReward(): void {
+    this.encounter = undefined;
+    this.phase = "reward";
+    this.freezeForModal();
+    this.hud.showReward(() => {
+      if (this.phase !== "reward") return;
+      this.placeMarker();
+      this.resumeExploring();
+    });
+  }
+
+  private fail(): void {
+    this.phase = "failed";
+    this.encounter?.stop();
+    this.freezeForModal();
+    this.hud.setStatus("出勤中止");
+    this.hud.showResult("返航锚已启动", "凛已撤离教学楼。可从教学楼入口重新调查。", this.restart, this.menu);
   }
 
   private freezeForModal(): void {
@@ -165,23 +223,30 @@ export class FloatingSchoolScene extends Phaser.Scene {
   }
 
   private togglePause(event?: KeyboardEvent): void {
-    if (event?.repeat || this.phase === "leaving" || this.phase === "complete") return;
+    if (event?.repeat || this.phase === "leaving" || this.phase === "complete"
+      || this.phase === "failed" || this.phase === "reward") return;
     if (this.phase === "exploring") {
       this.phase = "paused";
       this.stopInput();
+      this.tweens.pauseAll();
       this.hud.showPause(() => this.togglePause(), this.restart, this.menu);
     } else {
-      this.phase = "exploring";
-      this.hud.closeModal();
-      this.controls.reset();
-      this.physics.world.resume();
+      this.resumeExploring();
     }
+  }
+
+  private resumeExploring(): void {
+    this.phase = "exploring";
+    this.hud.closeModal();
+    this.controls.reset();
+    this.physics.world.resume();
+    this.tweens.resumeAll();
   }
 
   private readonly restart = (event?: KeyboardEvent): void => {
     if (event?.repeat || this.phase === "leaving") return;
     this.phase = "leaving";
-    this.scene.restart({ stage: "entrance", health: this.health });
+    this.scene.restart({ stage: "entrance" });
   };
 
   private readonly menu = (event?: KeyboardEvent): void => {

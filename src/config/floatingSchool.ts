@@ -3,9 +3,12 @@ import corridorArt from "../assets/levels/floating-school-corridor.png";
 import classroomArt from "../assets/levels/floating-school-classroom.png";
 import labArt from "../assets/levels/floating-school-lab.png";
 import type { Point } from "../core/contracts";
+import type { GardenMonsterKind } from "./skyGarden";
 
 export type SchoolStage = "entrance" | "corridor" | "classroom" | "lab";
-type Bounds = readonly [left: number, top: number, right: number, bottom: number];
+export type SchoolBounds = readonly [left: number, top: number, right: number, bottom: number];
+type SchoolSpawn = readonly [kind: GardenMonsterKind, x: number, y: number];
+export type SchoolWave = readonly (readonly SchoolSpawn[])[];
 type Waypoint = Point & { name: string; action: string };
 type SchoolMap = {
   name: string;
@@ -13,8 +16,9 @@ type SchoolMap = {
   texture: string;
   url: string;
   spawn: Point;
-  bounds: Bounds;
-  barriers: readonly Bounds[];
+  bounds: SchoolBounds;
+  barriers: readonly SchoolBounds[];
+  waves?: readonly [SchoolWave] | readonly [SchoolWave, SchoolWave];
   goal: Waypoint;
   exit?: Waypoint;
   next?: SchoolStage;
@@ -47,6 +51,10 @@ export const floatingSchool: Record<SchoolStage, SchoolMap> = {
     ],
     goal: { x: 1035, y: 245, name: "教室入口", action: "进入失重教室" },
     next: "classroom",
+    waves: [
+      [[["d", 265, 387], ["d", 197, 456], ["s", 298, 468]], [["d", 650, 558], ["b", 955, 548]]],
+      [[["d", 772, 565], ["d", 900, 564]], [["s", 1023, 371], ["b", 1108, 282]]],
+    ],
   },
   classroom: {
     name: "失重教室", section: "错位的教学楼    2 / 3",
@@ -56,6 +64,11 @@ export const floatingSchool: Record<SchoolStage, SchoolMap> = {
     barriers: [[45, 216, 106, 247], [542, 622, 733, 647]],
     goal: { x: 1176, y: 244, name: "实验区入口", action: "前往晶化实验区" },
     next: "lab",
+    waves: [[
+      [["d", 265, 331], ["d", 352, 309], ["s", 389, 404]],
+      [["d", 640, 503], ["b", 692, 364], ["s", 759, 474]],
+      [["p", 1032, 365], ["b", 1104, 278], ["d", 1049, 478]],
+    ]],
   },
   lab: {
     name: "晶化实验区", section: "错位的教学楼    3 / 3",
@@ -65,5 +78,10 @@ export const floatingSchool: Record<SchoolStage, SchoolMap> = {
     barriers: [[990, 212, 1192, 237], [1084, 278, 1177, 331]],
     goal: { x: 1129, y: 354, name: "稳定节点", action: "重算返航坐标" },
     exit: { x: 1047, y: 264, name: "天台裂口", action: "检查天台通路" },
+    waves: [
+      [[["d", 344, 393], ["d", 477, 301], ["s", 460, 443]], [["b", 761, 528], ["d", 675, 545], ["s", 579, 565]]],
+      [[["p", 931, 377], ["d", 1022, 408], ["s", 1018, 524], ["b", 1054, 286]],
+        [["p", 710, 523], ["d", 673, 573], ["b", 520, 544]]],
+    ],
   },
 };

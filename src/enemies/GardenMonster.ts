@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { CombatTarget } from "../combat/CombatTypes";
 import {
-  gardenIdle, gardenLunges, gardenMonsterAction, gardenMonsterBodySize, gardenMonsters, gardenMonsterTactics, gardenSpores,
+  gardenIdle, gardenLunges, gardenMonsterAction, gardenMonsterBodySize, gardenMonsters, gardenMonsterTactics, gardenSpores, prismGuard,
   type GardenMonsterKind,
 } from "../config/skyGarden";
 import { gardenMonsterArt, gardenMonsterTextureScale } from "../core/assets";
@@ -9,21 +9,23 @@ import type { DamageRequest, DamageResult, Point } from "../core/contracts";
 import { Health } from "../core/Health";
 import { normalize } from "../core/inputState";
 import { attackContact, attackPathPoint, type GardenAttackPath } from "../levels/gardenAttackPath";
-import type { SkyGardenMap } from "../levels/SkyGardenMap";
+import type { GardenBattlefield } from "../levels/GardenBattlefield";
 import { gardenAttackFacing, gardenFacingVector, gardenMovementFacing, type GardenFacing } from "./gardenFacing";
 import { GardenIdleMotion } from "./GardenIdleMotion";
 import { gardenCrowd, gardenRetreat, gardenSteer, moveAlong, turnDirection } from "./gardenMonsterSteering";
 import type { GardenSporeVolleys } from "./GardenSporeVolleys";
+import { prismShieldCovers, prismSlamContact } from "./prismShield";
 
 type LungeAttack = { type: "lunge"; path: GardenAttackPath; speed: number; radius: number };
-type LockedAttack = LungeAttack | { type: "spores"; paths: readonly GardenAttackPath[] };
+type SlamAttack = { type: "slam"; path: GardenAttackPath };
+type LockedAttack = LungeAttack | SlamAttack | { type: "spores"; paths: readonly GardenAttackPath[] };
 
 type Action =
   | { phase: "idle" }
   | { phase: "hunt"; readyAt: number }
   | { phase: "windup"; started: number; attack: LockedAttack }
   | { phase: "lunge"; started: number; attack: LungeAttack; distance: number; connected: boolean }
-  | { phase: "release"; started: number }
+  | { phase: "release"; started: number; slam?: SlamAttack }
   | { phase: "recover"; started: number }
   | { phase: "dead" };
 
@@ -46,6 +48,8 @@ export class GardenMonster implements CombatTarget {
   private hurtAt = -Infinity;
   private lastWindupAt: number;
   private retreatStarted?: number;
+  private guardTurnAt = -Infinity;
+  private shieldHitAt = -Infinity;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -56,6 +60,7 @@ export class GardenMonster implements CombatTarget {
     private readonly clock: () => number,
     readonly group: number,
     private readonly onHit: (position: Point, amount: number) => void,
+    private readonly attackerPosition?: () => Point,
   ) {
     this.spec = gardenMonsters[kind];
     this.art = gardenMonsterArt[kind];
@@ -80,8 +85,17 @@ export class GardenMonster implements CombatTarget {
   get position(): Point { return this.body.center; }
   get defeated(): boolean { return this.action.phase === "dead"; }
   get lastWindup(): number { return this.lastWindupAt; }
+  private get shieldRaised(): boolean {
+    return this.kind === "p" && (this.action.phase === "hunt" || this.action.phase === "windup");
+  }
 
   takeDamage(request: DamageRequest): DamageResult {
+    if (this.shieldRaised && this.attackerPosition && prismShieldCovers(
+      this.position, gardenFacingVector[this.facing], this.attackerPosition(),
+    )) {
+      request = { ...request, amount: Math.round(request.amount * prismGuard.shieldDamageRatio) };
+      this.shieldHitAt = this.clock();
+    }
     const result = this.hp.takeDamage(request);
     if (result.applied > 0) {
       this.hurtAt = this.clock();
@@ -92,7 +106,7 @@ export class GardenMonster implements CombatTarget {
   }
 
   update(
-    time: number, alert: boolean, player: Point, map: SkyGardenMap, neighbors: readonly GardenMonster[],
+    time: number, alert: boolean, player: Point, map: GardenBattlefield, neighbors: readonly GardenMonster[],
     requestWindup: (kind: GardenMonsterKind, group: number) => boolean, spores: GardenSporeVolleys,
     hit: (damage: number) => void,
   ): void {
@@ -101,7 +115,7 @@ export class GardenMonster implements CombatTarget {
     else if (this.action.phase === "hunt" && !alert) this.setIdle(time);
     const action = this.action;
     const here = this.position;
-    if (action.phase === "idle" || action.phase === "hunt") {
+    if (action.phase === "idle" || (action.phase === "hunt" && this.kind !== "p")) {
       this.setFacing(gardenMovementFacing({
         x: here.x - this.lastPosition.x,
         y: here.y - this.lastPosition.y,
@@ -121,9 +135,11 @@ export class GardenMonster implements CombatTarget {
       case "lunge":
         this.sweepLunge(time, action, player, map, hit);
         break;
-      case "release":
-        if (time - action.started >= gardenSpores.releaseMs) this.recover(action.started + gardenSpores.releaseMs);
+      case "release": {
+        const duration = action.slam ? prismGuard.releaseMs : gardenSpores.releaseMs;
+        if (time - action.started >= duration) this.recover(action.started + duration);
         break;
+      }
       case "recover":
         if (time - action.started >= this.spec.recoveryMs) {
           if (alert) this.action = { phase: "hunt", readyAt: time };
@@ -142,7 +158,7 @@ export class GardenMonster implements CombatTarget {
     this.idle.resume(time);
   }
 
-  private idleMove(time: number, map: SkyGardenMap, neighbors: readonly GardenMonster[]): void {
+  private idleMove(time: number, map: GardenBattlefield, neighbors: readonly GardenMonster[]): void {
     const here = this.position;
     const movement = this.idle.update(time, here, map.navigation, target => !neighbors.some(peer =>
       peer !== this && Math.hypot(peer.position.x - target.x, peer.position.y - target.y) < gardenMonsterBodySize));
@@ -162,7 +178,7 @@ export class GardenMonster implements CombatTarget {
   }
 
   private hunt(
-    time: number, readyAt: number, player: Point, map: SkyGardenMap,
+    time: number, readyAt: number, player: Point, map: GardenBattlefield,
     neighbors: readonly GardenMonster[], requestWindup: (kind: GardenMonsterKind, group: number) => boolean,
   ): void {
     const here = this.position;
@@ -170,6 +186,10 @@ export class GardenMonster implements CombatTarget {
     const dy = player.y - here.y;
     const distance = Math.hypot(dx, dy);
     const direction = normalize(dx, dy, gardenFacingVector[this.facing]);
+    if (this.kind === "p" && time >= this.guardTurnAt) {
+      this.setFacing(gardenAttackFacing(direction));
+      this.guardTurnAt = time + prismGuard.turnMs;
+    }
     const inRange = distance <= this.spec.range && map.lineClear(here, player);
     let destination: Point | undefined;
     let lunge: LungeAttack | undefined;
@@ -180,6 +200,8 @@ export class GardenMonster implements CombatTarget {
     } else if (this.kind === "b") {
       destination = this.sporePosition(time, player, direction, distance, map);
       canAttack = !destination;
+    } else if (this.kind === "p") {
+      canAttack = true;
     } else if (this.kind === "s") {
       const attack = this.lunge("s", here, direction, map);
       const canReach = this.canCharge(attack, distance);
@@ -209,7 +231,7 @@ export class GardenMonster implements CombatTarget {
     this.body.setVelocity(velocity.x, velocity.y);
   }
 
-  private sporePosition(time: number, player: Point, direction: Point, distance: number, map: SkyGardenMap) {
+  private sporePosition(time: number, player: Point, direction: Point, distance: number, map: GardenBattlefield) {
     const { backOffBelow, standOff, approachAbove, backOffMs } = gardenMonsterTactics.b;
     const here = this.position;
     if (distance >= standOff) this.retreatStarted = undefined;
@@ -221,7 +243,7 @@ export class GardenMonster implements CombatTarget {
     if (distance > approachAbove) return map.navigation.chase(here, player);
   }
 
-  private lunge(kind: "d" | "s", from: Point, direction: Point, map: SkyGardenMap): LungeAttack {
+  private lunge(kind: "d" | "s", from: Point, direction: Point, map: GardenBattlefield): LungeAttack {
     const { reach, speed, hitRadius } = gardenLunges[kind];
     const path = map.attackPath({ ...from }, direction, reach, gardenMonsterBodySize / 2);
     return { type: "lunge", path, speed, radius: hitRadius };
@@ -241,7 +263,7 @@ export class GardenMonster implements CombatTarget {
   }
 
   private findChargePosition(
-    player: Point, toward: Point, distance: number, map: SkyGardenMap, neighbors: readonly GardenMonster[],
+    player: Point, toward: Point, distance: number, map: GardenBattlefield, neighbors: readonly GardenMonster[],
   ): Point | undefined {
     const { lineOffset, minCharge } = gardenMonsterTactics.s;
     const radius = Math.max(minCharge, Math.min(distance, this.spec.range - 12));
@@ -258,7 +280,7 @@ export class GardenMonster implements CombatTarget {
     }
   }
 
-  private windUp(time: number, direction: Point, map: SkyGardenMap, lunge?: LungeAttack): void {
+  private windUp(time: number, direction: Point, map: GardenBattlefield, lunge?: LungeAttack): void {
     const origin = { ...this.position };
     this.lastWindupAt = time;
     this.retreatStarted = undefined;
@@ -266,7 +288,10 @@ export class GardenMonster implements CombatTarget {
     this.setFacing(gardenAttackFacing(direction));
     let attack: LockedAttack;
     if (lunge) attack = lunge;
-    else {
+    else if (this.kind === "p") {
+      const path = map.attackPath(origin, direction, prismGuard.reach, 0);
+      attack = { type: "slam", path };
+    } else {
       const { count, spacingDegrees, reach, radius } = gardenSpores;
       const center = Math.atan2(direction.y, direction.x);
       const paths = Array.from({ length: count }, (_, index) => {
@@ -289,12 +314,18 @@ export class GardenMonster implements CombatTarget {
   }
 
   private release(
-    time: number, attack: LockedAttack, player: Point, map: SkyGardenMap, spores: GardenSporeVolleys,
+    time: number, attack: LockedAttack, player: Point, map: GardenBattlefield, spores: GardenSporeVolleys,
     hit: (damage: number) => void,
   ): void {
     if (attack.type === "spores") {
       this.action = { phase: "release", started: time };
       spores.fire(attack.paths, time);
+      return;
+    }
+    if (attack.type === "slam") {
+      this.action = { phase: "release", started: time, slam: attack };
+      const contact = prismSlamContact(attack.path, player);
+      if (contact && map.lineClear(contact, player)) hit(this.spec.damage);
       return;
     }
     const action = { phase: "lunge" as const, started: time, attack, distance: 0, connected: false };
@@ -303,7 +334,7 @@ export class GardenMonster implements CombatTarget {
   }
 
   private sweepLunge(
-    time: number, action: Extract<Action, { phase: "lunge" }>, player: Point, map: SkyGardenMap,
+    time: number, action: Extract<Action, { phase: "lunge" }>, player: Point, map: GardenBattlefield,
     hit: (damage: number) => void,
   ): void {
     const { path, speed, radius } = action.attack;
@@ -344,6 +375,21 @@ export class GardenMonster implements CombatTarget {
       }
       return;
     }
+    if (attack.type === "slam") {
+      const { path } = attack;
+      const side = { x: -path.direction.y, y: path.direction.x };
+      const end = attackPathPoint(path, path.length);
+      const front = attackPathPoint(path, path.length * progress);
+      const left = (point: Point) => moveAlong(point, side, prismGuard.halfWidth);
+      const right = (point: Point) => moveAlong(point, side, -prismGuard.halfWidth);
+      const polygon = [left(path.origin), left(end), right(end), right(path.origin)];
+      g.fillStyle(color, 0.25).fillPoints(polygon, true);
+      g.lineStyle(2, color, 0.9).strokePoints(polygon, true);
+      const a = left(front);
+      const b = right(front);
+      g.lineStyle(5, 0xffbd52, 0.95).lineBetween(a.x, a.y, b.x, b.y);
+      return;
+    }
     const { path, radius } = attack;
     const end = attackPathPoint(path, path.length);
     const front = attackPathPoint(path, path.length * progress);
@@ -364,6 +410,14 @@ export class GardenMonster implements CombatTarget {
     let offset = 0;
     let stretchX = 1;
     let stretchY = 1;
+    if (this.shieldRaised) {
+      const face = gardenFacingVector[this.facing];
+      const angle = Math.atan2(face.y, face.x);
+      const span = Phaser.Math.DegToRad(prismGuard.shieldHalfAngle);
+      const blocked = time - this.shieldHitAt < gardenMonsterAction.hurtMs;
+      this.marks.lineStyle(blocked ? 5 : 3, blocked ? 0xffedbe : 0xcb791f, 0.95)
+        .beginPath().arc(x, y, 35, angle - span, angle + span).strokePath();
+    }
     if (action.phase === "windup") {
       const progress = Phaser.Math.Clamp((time - action.started) / windupMs, 0, 1);
       this.drawWarning(action.attack, progress);
@@ -374,6 +428,7 @@ export class GardenMonster implements CombatTarget {
       this.marks.fillStyle(color, 0.28 + progress * 0.35).fillCircle(x, y, 9 + progress * 7);
       this.sprite.setTint(this.kind === "b" ? 0xffd4ff : 0xffe0b6);
     } else if (action.phase === "lunge" || action.phase === "release") {
+      if (action.phase === "release" && action.slam) this.drawWarning(action.slam, 1);
       lift += this.kind === "d" ? 7 : 2;
       stretchX = this.kind === "b" ? 1.25 : 1.10;
       stretchY = this.kind === "s" ? 0.80 : 1.13;
