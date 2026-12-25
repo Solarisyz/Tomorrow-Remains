@@ -18,8 +18,8 @@ export class StoryAudio {
   private air?: Phaser.Sound.BaseSound;
   private music?: Phaser.Sound.BaseSound;
 
-  static preload(scene: Phaser.Scene): void {
-    for (const { key, url } of Object.values(tracks)) {
+  static preload(scene: Phaser.Scene, noticeOnly = false): void {
+    for (const { key, url } of noticeOnly ? [tracks.notice] : Object.values(tracks)) {
       if (!scene.cache.audio.exists(key)) scene.load.audio(key, url);
     }
   }
@@ -40,8 +40,9 @@ export class StoryAudio {
     });
   }
 
-  notify(): void {
-    this.play(tracks.notice.key, { volume: 0.78 });
+  notify(): number {
+    const notice = this.play(tracks.notice.key, { volume: 0.78 });
+    return (notice?.duration ?? 0) * 1000;
   }
 
   close(): void {

@@ -95,6 +95,10 @@
 | [floating-school-classroom.png](../src/assets/levels/floating-school-classroom.png) | 漂浮的教室陈设和窗外倒悬的晴海市 |
 | [floating-school-lab.png](../src/assets/levels/floating-school-lab.png) | 晶化地面、稳定节点及通往上层的裂口 |
 | [school-prism-guard-views.png](../src/assets/levels/school-prism-guard-views.png) | 2172 × 724 RGBA PNG，棱镜卫士正面、朝左侧面与背面。朝右镜像侧面，帧裁切、脚底支点和缩放见 [assets.ts](../src/core/assets.ts) |
+| [solace.mp3](../src/assets/audio/battle/solace.mp3)，`school-solace` | Scott Buckley 作曲的[《Solace》](https://www.scottbuckley.com.au/library/solace/)，用户提供的原始 MP3。教学楼入口按需加载，从休息站到通讯及三小关连续播放 |
+| [rapid5.mp3](../src/assets/audio/battle/rapid5.mp3) | PeriTune（むつき醒 / Sei Mutsuki）作曲的[《Rapid5》](https://peritune.com/blog/2021/03/15/rapid5/)，用户提供的原始 MP3。已归档，计划用于天台 Boss 正式开战 |
+
+两首音乐均按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans) 署名，音源文件沿用用户提供的版本。发行时记录曲名、作者、来源及许可链接，后续剪接或制作循环版时注明修改。PeriTune 对该曲发布日期的许可说明见[利用条款](https://peritune.com/about/)。
 
 棱镜卫士的运行时图集由 OpenAI 内置图像工具根据仓库提供的[正面](../art/reference/monsters/m4/PrismGuard_C_Front.png)、[侧面](../art/reference/monsters/m4/PrismGuard_C_Side.png)及[背面](../art/reference/monsters/m4/PrismGuard_C_Back.png)参考生成。沿用白色装甲和琥珀晶盾，透明底，地面影子由运行时绘制。按 Demo 占位素材管理。
 

@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { floatingSchool } from "../config/floatingSchool";
 import { storyTextures } from "../core/assets";
+import type { SchoolMusic } from "../core/SchoolMusic";
 import { chapterOne, schoolArrival, type StoryEvent } from "../story/chapterOne";
 import { StoryAudio } from "../story/StoryAudio";
 import { label, palette } from "../ui/academyWidgets";
@@ -9,11 +10,12 @@ import { sceneKeys } from "./sceneKeys";
 
 const glyphMs = 35;
 const narrationGlyphMs = 75;
-type StoryStart = { section?: "schoolArrival"; health?: number };
+type StoryStart = { section?: "schoolArrival"; health?: number; music?: SchoolMusic };
 
 export class StoryScene extends Phaser.Scene {
   private dialogue!: StoryDialogue;
   private soundtrack!: StoryAudio;
+  private schoolMusic?: SchoolMusic;
   private background?: Phaser.GameObjects.Image;
   private script: readonly StoryEvent[] = chapterOne;
   private health?: number;
@@ -27,13 +29,17 @@ export class StoryScene extends Phaser.Scene {
     super(sceneKeys.story);
   }
 
-  preload(): void {
-    StoryAudio.preload(this);
-  }
-
-  create({ section, health }: StoryStart = {}): void {
+  init({ section, health, music }: StoryStart = {}): void {
     this.script = section === "schoolArrival" ? schoolArrival : chapterOne;
     this.health = health;
+    this.schoolMusic = music;
+  }
+
+  preload(): void {
+    StoryAudio.preload(this, this.script === schoolArrival);
+  }
+
+  create(): void {
     this.nextIndex = 0;
     this.background = undefined;
     this.glyphs = null;
@@ -47,6 +53,8 @@ export class StoryScene extends Phaser.Scene {
       this.input.off("pointerup", this.confirmPointer, this);
       this.input.keyboard?.off("keydown-ENTER", this.confirm, this).off("keydown-SPACE", this.confirm, this);
       this.soundtrack.destroy();
+      this.schoolMusic?.destroy();
+      this.schoolMusic = undefined;
     });
     this.playNext();
   }
@@ -99,15 +107,19 @@ export class StoryScene extends Phaser.Scene {
       case "hold":
         this.holdBackground(event);
         break;
-      case "connect":
-        this.soundtrack.notify();
+      case "connect": {
+        const noticeMs = this.soundtrack.notify();
+        this.schoolMusic?.notice(this, noticeMs);
         this.dialogue.connect(this.playNext);
         break;
+      }
       case "end":
         this.soundtrack.close();
         this.dialogue.fadeOut(() => this.fadeToBlack(() => {
           if (event.destination === "floatingSchool") {
-            this.scene.start(sceneKeys.floatingSchool, { stage: "corridor", health: this.health });
+            const music = this.schoolMusic;
+            this.schoolMusic = undefined;
+            this.scene.start(sceneKeys.floatingSchool, { stage: "corridor", health: this.health, music });
           } else {
             this.scene.start(sceneKeys.mission);
           }

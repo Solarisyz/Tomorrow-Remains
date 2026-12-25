@@ -11,6 +11,7 @@ import type { Point } from "../core/contracts";
 import { Health } from "../core/Health";
 import { InputManager } from "../core/InputManager";
 import { restartKey } from "../core/keyBindings";
+import { SchoolMusic } from "../core/SchoolMusic";
 import { SchoolEncounter } from "../enemies/SchoolEncounter";
 import { createFloatingSchoolMap } from "../levels/FloatingSchoolMap";
 import { PlaceholderPlayer } from "../player/PlaceholderPlayer";
@@ -20,13 +21,14 @@ import { label } from "../ui/academyWidgets";
 import { WeaponMount } from "../weapons/WeaponMount";
 import { sceneKeys } from "./sceneKeys";
 
-type Arrival = { stage?: SchoolStage; health?: number };
+type Arrival = { stage?: SchoolStage; health?: number; music?: SchoolMusic };
 type Phase = "exploring" | "resting" | "reward" | "paused" | "failed" | "complete" | "leaving";
 
 export class FloatingSchoolScene extends Phaser.Scene {
   private stage: SchoolStage = "entrance";
   private phase: Phase = "exploring";
   private health!: Health;
+  private music?: SchoolMusic;
   private encounter?: SchoolEncounter;
   private timeMs = 0;
   private protectedUntil = 0;
@@ -44,8 +46,9 @@ export class FloatingSchoolScene extends Phaser.Scene {
     super(sceneKeys.floatingSchool);
   }
 
-  init({ stage = "entrance", health = gardenCombat.health }: Arrival = {}): void {
+  init({ stage = "entrance", health = gardenCombat.health, music }: Arrival = {}): void {
     this.stage = stage;
+    this.music = music;
     this.health = new Health(gardenCombat.health);
     this.health.takeDamage({ amount: gardenCombat.health - health });
     this.phase = "exploring";
@@ -58,6 +61,7 @@ export class FloatingSchoolScene extends Phaser.Scene {
   preload(): void {
     const { texture, url } = this.map;
     if (!this.textures.exists(texture)) this.load.image(texture, url);
+    SchoolMusic.preload(this);
   }
 
   create(): void {
@@ -93,6 +97,10 @@ export class FloatingSchoolScene extends Phaser.Scene {
       .on(`keydown-${restartKey}`, this.restart).on("keydown-M", this.menu);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this);
     this.cameras.main.fadeIn(280, 28, 26, 57);
+    const startingMusic = !this.music;
+    this.music ??= new SchoolMusic(this);
+    if (this.stage === "entrance") this.music.rest(this);
+    else if (this.stage === "corridor" || startingMusic) this.music.battle(this);
   }
 
   update(_time: number, delta: number): void {
@@ -146,14 +154,17 @@ export class FloatingSchoolScene extends Phaser.Scene {
       this.freezeForModal();
       this.hud.showRest(() => {
         if (this.phase !== "resting") return;
-        this.leave(() => this.scene.start(sceneKeys.story, { section: "schoolArrival", health: this.health.state.current }));
+        this.music?.dialogue(this);
+        this.leave(music => this.scene.start(sceneKeys.story, {
+          section: "schoolArrival", health: this.health.state.current, music,
+        }), SchoolMusic.dialogueFadeMs);
       });
       return;
     }
 
     const { next, exit } = this.map;
     if (next) {
-      this.leave(() => this.scene.restart({ stage: next, health: this.health.state.current }));
+      this.leave(music => this.scene.restart({ stage: next, health: this.health.state.current, music }));
     } else if (exit && !this.stabilized) {
       this.stabilized = true;
       this.hud.setPrompt("");
@@ -162,6 +173,7 @@ export class FloatingSchoolScene extends Phaser.Scene {
     } else {
       this.phase = "complete";
       this.freezeForModal();
+      this.music?.finish(this);
       this.hud.setCaption();
       this.hud.showResult("教学楼调查完成", "返航坐标已同步。裂口通往天台，下一段调查待开放。",
         this.restart, this.menu);
@@ -193,6 +205,7 @@ export class FloatingSchoolScene extends Phaser.Scene {
     this.phase = "failed";
     this.encounter?.stop();
     this.freezeForModal();
+    this.music?.finish(this);
     this.hud.setStatus("出勤中止");
     this.hud.showResult("返航锚已启动", "凛已撤离教学楼。可从教学楼入口重新调查。", this.restart, this.menu);
   }
@@ -214,12 +227,16 @@ export class FloatingSchoolScene extends Phaser.Scene {
     this.hud.setPrompt("");
   }
 
-  private leave(start: () => void): void {
+  private leave(start: (music?: SchoolMusic) => void, duration = 250): void {
     this.phase = "leaving";
     this.hud.closeModal();
     this.stopInput();
-    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, start);
-    this.cameras.main.fadeOut(250, 28, 26, 57);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      const music = this.music;
+      this.music = undefined;
+      start(music);
+    });
+    this.cameras.main.fadeOut(duration, 28, 26, 57);
   }
 
   private togglePause(event?: KeyboardEvent): void {
@@ -229,6 +246,7 @@ export class FloatingSchoolScene extends Phaser.Scene {
       this.phase = "paused";
       this.stopInput();
       this.tweens.pauseAll();
+      this.music?.pause();
       this.hud.showPause(() => this.togglePause(), this.restart, this.menu);
     } else {
       this.resumeExploring();
@@ -241,6 +259,7 @@ export class FloatingSchoolScene extends Phaser.Scene {
     this.controls.reset();
     this.physics.world.resume();
     this.tweens.resumeAll();
+    this.music?.resume();
   }
 
   private readonly restart = (event?: KeyboardEvent): void => {
@@ -256,6 +275,8 @@ export class FloatingSchoolScene extends Phaser.Scene {
   };
 
   private shutdown(): void {
+    this.music?.destroy();
+    this.music = undefined;
     this.controls.destroy();
     this.input.keyboard?.off(`keydown-${schoolInteractionKey}`, this.interact, this)
       .off("keydown-ESC", this.togglePause, this)
