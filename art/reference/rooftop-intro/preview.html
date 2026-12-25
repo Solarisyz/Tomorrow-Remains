@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>巡空鳐登场预演</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      background: #111a2a;
+      color: #edf3ff;
+      font: 15px/1.5 system-ui, sans-serif;
+    }
+
+    main { width: min(100%, 1440px); padding: clamp(12px, 3vw, 36px); }
+    h1 { margin: 0 0 12px; font-size: clamp(18px, 2.3vw, 26px); }
+
+    .screen {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      aspect-ratio: 16 / 9;
+      background: #0f1723;
+      border: 1px solid #415169;
+    }
+
+    .screen img, .light {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .screen img { object-fit: cover; }
+    .light { background: #f2f5ff; opacity: 0; pointer-events: none; }
+
+    .boss {
+      position: absolute;
+      bottom: 5%;
+      left: 28%;
+      width: 44%;
+      text-align: center;
+      font-size: clamp(12px, 2vw, 23px);
+      text-shadow: 0 1px 5px #0f1723, 0 1px 3px #0f1723;
+      opacity: 0;
+    }
+
+    .boss-health {
+      height: clamp(4px, 0.75vw, 9px);
+      margin-top: 4px;
+      background: #338acf;
+      border: 1px solid #d4eeff;
+      box-shadow: 0 1px 4px #14253e;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 12px;
+      margin-top: 12px;
+      align-items: center;
+    }
+
+    button {
+      min-width: 68px;
+      padding: 6px 12px;
+      color: inherit;
+      font: inherit;
+      background: #23324c;
+      border: 1px solid #7183a0;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    input { width: 100%; accent-color: #80caff; }
+    output { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>巡空鳐登场预演</h1>
+    <div class="screen" aria-label="登场画面">
+      <img src="01-rooftop-threshold.png" alt="凛登上台阶，走向天台门">
+      <img src="02-cloud-plaza.png" alt="凛站在云层之上的圆形广场" hidden>
+      <img src="03-ray-surfacing.png" alt="巡空鳐的一侧翼尖从云层露出" hidden>
+      <img src="04-sky-ray-reveal.png" alt="巡空鳐在凛的前方完全展翼" hidden>
+      <img src="05-rooftop-battle-view.png" alt="切回俯视，凛与巡空鳐在广场对峙" hidden>
+      <div class="light" aria-hidden="true"></div>
+      <div class="boss" hidden>巡空鳐<div class="boss-health"></div></div>
+    </div>
+    <div class="controls">
+      <button type="button" disabled>播放</button>
+      <input type="range" min="0" max="11200" step="1" value="0" aria-label="预演进度" disabled>
+      <output aria-label="播放时间">0.0 / 11.2 秒</output>
+    </div>
+    <p id="status" role="status">正在载入分镜…</p>
+  </main>
+  <script>
+    const lengthMs = 11200;
+    const shots = [
+      { start: 0, zoomFrom: 1.02, zoomTo: 1.09, yFrom: 0, yTo: 1.5 },
+      { start: 1600, zoomFrom: 1, zoomTo: 1.055, yFrom: 0, yTo: 0.25 },
+      { start: 3700, zoomFrom: 1.08, zoomTo: 1.13, yFrom: -2.5, yTo: 1.75 },
+      { start: 6500, zoomFrom: 1.04, zoomTo: 1, yFrom: 0, yTo: 0 },
+      { start: 9400, zoomFrom: 1, zoomTo: 1, yFrom: 0, yTo: 0 },
+    ];
+
+    const pictures = Array.from(document.querySelectorAll(".screen img"));
+    const light = document.querySelector(".light");
+    const boss = document.querySelector(".boss");
+    const toggle = document.querySelector("button");
+    const seek = document.querySelector("input");
+    const timeLabel = document.querySelector("output");
+    const status = document.querySelector("#status");
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+    let elapsed = 0;
+    let startedAt = 0;
+    let frame = 0;
+
+    function draw(time) {
+      const index = shots.findLastIndex((shot) => shot.start <= time);
+      const shot = shots[index];
+      const end = shots[index + 1]?.start ?? lengthMs;
+      const progress = (time - shot.start) / (end - shot.start);
+      const ease = progress * progress * (3 - 2 * progress);
+      const zoom = shot.zoomFrom + ease * (shot.zoomTo - shot.zoomFrom);
+      const y = shot.yFrom + ease * (shot.yTo - shot.yFrom);
+
+      pictures.forEach((picture, pictureIndex) => {
+        picture.hidden = pictureIndex !== index;
+      });
+      pictures[index].style.transform = reduceMotion.matches
+        ? ""
+        : `translateY(${y}%) scale(${zoom})`;
+
+      const exposure = Math.max(0, 1 - Math.abs(time - 1600) / 235);
+      light.style.opacity = reduceMotion.matches ? 0 : exposure * 0.65;
+
+      boss.hidden = time < 10600;
+      boss.style.opacity = Math.min(1, Math.max(0, (time - 10600) / 300));
+      seek.value = time;
+      timeLabel.value = `${(time / 1000).toFixed(1)} / 11.2 秒`;
+    }
+
+    function pause() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      toggle.textContent = elapsed === lengthMs ? "重播" : "播放";
+    }
+
+    function tick(now) {
+      elapsed = Math.min(lengthMs, now - startedAt);
+      draw(elapsed);
+      if (elapsed === lengthMs) {
+        pause();
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    }
+
+    toggle.addEventListener("click", () => {
+      if (frame) {
+        pause();
+        return;
+      }
+      if (elapsed === lengthMs) elapsed = 0;
+      startedAt = performance.now() - elapsed;
+      toggle.textContent = "暂停";
+      frame = requestAnimationFrame(tick);
+    });
+
+    seek.addEventListener("input", () => {
+      elapsed = Number(seek.value);
+      startedAt = performance.now() - elapsed;
+      draw(elapsed);
+      if (elapsed === lengthMs) pause();
+      if (!frame && elapsed < lengthMs) toggle.textContent = "播放";
+    });
+
+    Promise.all(pictures.map((picture) => picture.decode())).then(() => {
+      status.hidden = true;
+      toggle.disabled = false;
+      seek.disabled = false;
+      draw(0);
+    }).catch(() => {
+      status.textContent = "无法载入分镜。请确认预演文件和五张分镜图位于同一目录。";
+    });
+  </script>
+</body>
+</html>
