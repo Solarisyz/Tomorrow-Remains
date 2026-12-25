@@ -73,12 +73,16 @@
 |---|---|
 | [garden-sky.png](../src/assets/levels/garden-sky.png)，`garden-sky` | 1672 × 941，OpenAI 内置图像生成工具参考用户提供的[空中庭院背景](../art/reference/background/04-garden.png)绘制。提示要求从斜俯视呈现下方晴海市、蓝色海岸、云和日光，留出关卡平台叠绘空间 |
 | [空中庭院背景](../art/reference/background/04-garden.png)，`garden-view` | 1672 × 941，用户提供的背景参考，用于主菜单 |
-| [garden-monsters.png](../src/assets/levels/garden-monsters.png)，`garden-monsters` | 1536 × 1024 RGBA，内置图像工具依次根据[浮游体](../art/reference/monsters/m1/Drifter_Front.png)、[晶爪兽](../art/reference/monsters/m2/Shardfang_B2_Front.png)、[鸣铃花](../art/reference/monsters/m3/Bellflower_Front.png)的正面参考提取透明立绘。提示要求保持正面姿态、轮廓与颜色，移除浅色背景和投影，按三列分开 |
+| [garden-drifter-views.png](../src/assets/levels/garden-drifter-views.png)，`garden-drifter-views` | 浮游体四向用图，来自 [m1 三视图](../art/reference/monsters/m1)，原生侧面朝右 |
+| [garden-shardfang-views.png](../src/assets/levels/garden-shardfang-views.png)，`garden-shardfang-views` | 晶爪兽四向用图，采用 B-27 定稿的晶甲兽造型，原生侧面朝左 |
+| [garden-bellflower-views.png](../src/assets/levels/garden-bellflower-views.png)，`garden-bellflower-views` | 鸣铃花四向用图，来自 [m3 三视图](../art/reference/monsters/m3)，原生侧面朝左 |
+| `m02` 晶甲兽参考三视图（[正面](../art/reference/monsters/m2/Shardfang_B2_Front.png)、[侧面](../art/reference/monsters/m2/Shardfang_B2_Side.png)、[背面](../art/reference/monsters/m2/Shardfang_B2_Back.png)） | 正背面 1254 × 1254，侧面 1536 × 1024，RGB PNG。OpenAI 内置图像工具依据用户确认的 A1 概念绘制，统一低伏四足、楔形头部、分片肩甲、镂空晶核和两片悬浮背晶 |
+| [garden-monsters.png](../src/assets/levels/garden-monsters.png) | 初版正面立绘图集，保留作素材档案 |
 | [garden-fixtures.png](../src/assets/levels/garden-fixtures.png)，`garden-fixtures` | 1536 × 1024 RGBA，OpenAI 内置图像工具参考同一背景的校园物件与透视。提示要求生成俯视、透明底的两种花坛、长椅、售货机、晶簇花坛与观测台 |
 | [SkyGardenMap.ts](../src/levels/SkyGardenMap.ts) | Phaser Graphics 按网格绘制平台、泳池、玻璃护栏与悬浮地砖，从校园设施图集中选用花台、自助售货机和晶体簇 |
 | [sky-garden-combat.mp3](../src/assets/audio/battle/sky-garden-combat.mp3)，`sky-garden-combat` | 32 秒、48 kHz 立体声。OpenAI Sound 为本作生成的普通战斗音乐，修整电平与循环接点后转码，空中庭院三张地图共用。作为 Demo 占位音轨，发布许可和署名要求待核实 |
 
-怪物原画及庭院参考由用户放入仓库。原画的作者、可发布许可和署名要求待核实，当前以 Demo 素材使用。
+三张游戏图集均为 1536 × 1024 RGBA PNG，由 OpenAI 内置 ImageGen 基于本地三视图提取。生成提示要求保留各参考的轮廓、姿势、细节、配色和比例，将正面、侧面、背面从左到右分列，移除背景、投影与装饰。Phaser 在启动时为图集预采样，减少战斗尺寸下的细边闪烁，再按[裁切与支点表](../src/core/assets.ts)注册三帧，运行时镜像侧面。初版怪物原画及庭院参考由用户放入仓库。作者、可发布许可和署名要求待核实，当前以 Demo 素材使用。
 
 ## 第一章序幕
 

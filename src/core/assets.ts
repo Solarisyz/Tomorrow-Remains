@@ -6,7 +6,9 @@ import playerUrl from "../assets/trainee.png";
 import swordUrl from "../assets/weapons/arc-sword.png";
 import academyUrl from "../assets/levels/academy-plaza.png";
 import gardenSkyUrl from "../assets/levels/garden-sky.png";
-import gardenMonstersUrl from "../assets/levels/garden-monsters.png";
+import gardenDrifterUrl from "../assets/levels/garden-drifter-views.png";
+import gardenShardfangUrl from "../assets/levels/garden-shardfang-views.png";
+import gardenBellflowerUrl from "../assets/levels/garden-bellflower-views.png";
 import gardenFixturesUrl from "../assets/levels/garden-fixtures.png";
 import dummyUrl from "../assets/training-dummy.png";
 import hitUrl from "../assets/wood-hit.wav";
@@ -16,6 +18,7 @@ import clubroomUrl from "../../art/reference/background/03-clubroom.png";
 import gardenViewUrl from "../../art/reference/background/04-garden.png";
 import rinPortraitUrl from "../../art/reference/character portrait/cp01.png";
 import mahoPortraitUrl from "../assets/characters/story/maho-comms-clean.png";
+import type { GardenMonsterKind } from "../config/skyGarden";
 
 const [characterEIdleUrl] = Object.values(import.meta.glob<string>(
   "../assets/characters/e/idle.png",
@@ -39,7 +42,6 @@ export const textures = {
   academy: "academy-plaza",
   gardenSky: "garden-sky",
   gardenView: "garden-view",
-  gardenMonsters: "garden-monsters",
   gardenFixtures: "garden-fixtures",
   player: "trainee",
   characterEIdle: "character-e-idle",
@@ -51,6 +53,52 @@ export const textures = {
   sword: "training-sword",
   dummy: "training-dummy",
 } as const;
+
+type GardenMonsterView = "front" | "side" | "back";
+type GardenMonsterFrame = readonly [
+  x: number, y: number, width: number, height: number, anchorX: number, anchorY: number,
+];
+type GardenMonsterArt = {
+  key: string;
+  url: string;
+  sideFacing: "left" | "right";
+  scale: number;
+  shadowWidth: number;
+  barOffset: number;
+  frames: Record<GardenMonsterView, GardenMonsterFrame>;
+};
+
+// 裁切和锚点用原图像素，锚点相对裁切左上角。比例在同一异种的各方向间共用。
+export const gardenMonsterTextureScale = 0.25;
+export const gardenMonsterArt = {
+  d: {
+    key: "garden-drifter-views", url: gardenDrifterUrl, sideFacing: "right",
+    scale: 0.102, shadowWidth: 39, barOffset: 43,
+    frames: {
+      front: [17, 291, 497, 402, 247, 398],
+      side: [562, 290, 379, 404, 210, 400],
+      back: [1006, 291, 510, 403, 253, 399],
+    },
+  },
+  s: {
+    key: "garden-shardfang-views", url: gardenShardfangUrl, sideFacing: "left",
+    scale: 0.132, shadowWidth: 45, barOffset: 63,
+    frames: {
+      front: [29, 277, 434, 456, 216, 452],
+      side: [468, 316, 591, 399, 322, 395],
+      back: [1061, 275, 442, 459, 222, 455],
+    },
+  },
+  b: {
+    key: "garden-bellflower-views", url: gardenBellflowerUrl, sideFacing: "left",
+    scale: 0.119, shadowWidth: 54, barOffset: 76,
+    frames: {
+      front: [25, 177, 518, 635, 246, 631],
+      side: [543, 179, 414, 633, 174, 629],
+      back: [977, 171, 537, 641, 280, 637],
+    },
+  },
+} as const satisfies Record<GardenMonsterKind, GardenMonsterArt>;
 
 export const sounds = { woodHit: "wood-hit", skyGardenCombat: "sky-garden-combat" } as const;
 export type SoundKey = typeof sounds[keyof typeof sounds];
@@ -68,7 +116,7 @@ export function preloadAssets(loader: Phaser.Loader.LoaderPlugin): void {
   loader.image(textures.academy, academyUrl);
   loader.image(textures.gardenSky, gardenSkyUrl);
   loader.image(textures.gardenView, gardenViewUrl);
-  loader.image(textures.gardenMonsters, gardenMonstersUrl);
+  for (const { key, url } of Object.values(gardenMonsterArt)) loader.image(`${key}-source`, url);
   loader.image(textures.gardenFixtures, gardenFixturesUrl);
   if (characterEIdle8Url) {
     loader.spritesheet(textures.characterEIdle8, characterEIdle8Url, {
@@ -93,10 +141,28 @@ export function preloadAssets(loader: Phaser.Loader.LoaderPlugin): void {
 }
 
 export function registerGardenFrames(manager: Phaser.Textures.TextureManager): void {
-  const sheet = manager.get(textures.gardenMonsters);
-  sheet.add("drifter", 0, 0, 270, 511, 444);
-  sheet.add("shardfang", 0, 562, 164, 406, 644);
-  sheet.add("bellflower", 0, 973, 164, 563, 640);
+  const scale = gardenMonsterTextureScale;
+  for (const { key, frames } of Object.values(gardenMonsterArt)) {
+    const sourceKey = `${key}-source`;
+    const image = manager.get(sourceKey).getSourceImage() as HTMLImageElement;
+    // 先高质量缩到接近战斗尺寸，避免原图直接缩至几十像素时的细边闪烁。
+    const sheet = manager.createCanvas(key, image.width * scale, image.height * scale);
+    if (!sheet) throw new Error(`无法创建异种贴图 ${key}`);
+    sheet.context.imageSmoothingQuality = "high";
+    sheet.context.drawImage(image, 0, 0, sheet.width, sheet.height);
+    sheet.refresh();
+    manager.remove(sourceKey);
+    for (const [name, [x, y, width, height, anchorX, anchorY]] of Object.entries(frames)) {
+      const left = Math.floor(x * scale);
+      const top = Math.floor(y * scale);
+      const frame = sheet.add(name, 0, left, top,
+        Math.ceil((x + width) * scale) - left, Math.ceil((y + height) * scale) - top);
+      if (!frame) throw new Error(`无法注册异种贴图帧 ${key}/${name}`);
+      frame.customPivot = true;
+      frame.pivotX = ((x + anchorX) * scale - left) / frame.cutWidth;
+      frame.pivotY = ((y + anchorY) * scale - top) / frame.cutHeight;
+    }
+  }
 
   const fixtures = manager.get(textures.gardenFixtures);
   fixtures.add("flowers", 0, 602, 100, 306, 322);

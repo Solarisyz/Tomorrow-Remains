@@ -2,7 +2,7 @@ import type { Point } from "../core/contracts";
 
 export const gardenGrid = { x: 118, y: 106, tileWidth: 58, tileHeight: 56 };
 export const gardenCameraLagMs = 140;
-export const gardenGroupWakeRange = 255;
+export const gardenAwareness = { noticeRange: 190, retainRange: 320, abandonMs: 1750 };
 
 export const gardenObstacles = {
   P: { hp: 48, color: 0x8eb171, frame: "flowers", width: 53, height: 54 },
@@ -24,16 +24,45 @@ export const gardenCombat = {
 };
 
 export const gardenMonsters = {
-  d: { name: "浮游体", frame: "drifter", hp: 78, speed: 96, range: 54, radius: 61,
-    windupMs: 620, recoveryMs: 800, damage: 9, color: 0xe58438, width: 49, height: 41 },
-  s: { name: "晶爪兽", frame: "shardfang", hp: 112, speed: 144, range: 154, radius: 24,
-    windupMs: 680, recoveryMs: 1050, damage: 15, color: 0xd75138, width: 46, height: 73 },
-  b: { name: "鸣铃花", frame: "bellflower", hp: 145, speed: 74, range: 252, radius: 60,
-    windupMs: 960, recoveryMs: 1400, damage: 12, color: 0xa449c8, width: 67, height: 75 },
+  d: { name: "浮游体", hp: 78, speed: 96, range: 55,
+    windupMs: 550, recoveryMs: 750, damage: 9, color: 0xe58438 },
+  s: { name: "晶爪兽", hp: 112, speed: 144, range: 154,
+    windupMs: 680, recoveryMs: 1050, damage: 15, color: 0xd75138 },
+  b: { name: "鸣铃花", hp: 145, speed: 74, range: 240,
+    windupMs: 800, recoveryMs: 1400, damage: 12, color: 0xa449c8 },
 } as const;
 
-export const gardenLungeSpeed = 560;
-export const gardenLungeReach = 208;
+export const gardenMonsterBodySize = 24;
+export const gardenMonsterAction = { hurtMs: 115, deathMs: 250 };
+export const gardenMonsterSpacing = { radius: 38, crowdedDistance: 22, probe: 18, idleSpeed: 48 };
+export const gardenMonsterTactics = {
+  d: { standOff: 48, backOffBelow: 34 },
+  s: { lineOffset: 56, laneRadius: 29, minCharge: 65 },
+  b: { backOffBelow: 132, standOff: 172, approachAbove: 218, backOffMs: 730 },
+} as const;
+export const gardenGroupAttack = { windupGapMs: 240, releaseGapMs: 220 };
+// 待机活动半径与步长使用世界像素，起停加速度使用世界像素/秒²。
+export const gardenIdle = {
+  initialWaitMs: [160, 880],
+  settleMs: [360, 860],
+  turnPauseMs: [240, 640],
+  paceStep: [22, 46],
+  acceleration: 190,
+  profile: {
+    d: { radius: 86, speedRatio: 0.45, restMs: [700, 1600], restChance: 0.22, paceChance: 0.30 },
+    s: { radius: 98, speedRatio: 0.39, restMs: [720, 1700], restChance: 0.16, paceChance: 0.53 },
+    b: { radius: 68, speedRatio: 0.42, restMs: [1140, 2450], restChance: 0.47, paceChance: 0.33 },
+  },
+} as const;
+// 距离为世界像素，速度为世界像素/秒，命中半径以玩家物理中心为准。
+export const gardenLunges = {
+  d: { reach: 42, speed: 380, hitRadius: 22, windupGapMs: 145 },
+  s: { reach: 208, speed: 560, hitRadius: 24, windupGapMs: 0 },
+} as const;
+export const gardenSpores = {
+  count: 5, spacingDegrees: 14, reach: 310, speed: 270, radius: 6, hitRadius: 15,
+  windupGapMs: 400, releaseMs: 120,
+};
 export type GardenMonsterKind = keyof typeof gardenMonsters;
 export type Cell = readonly [column: number, row: number];
 type Spawn = readonly [GardenMonsterKind, column: number, row: number];
@@ -65,7 +94,7 @@ export const skyGardenMaps: readonly GardenMap[] = [
     entry: [7, 8],
     exit: [15, 1],
     waves: [
-      // Both clusters start moving together during the tutorial.
+      // The clusters share the tutorial encounter once one of them spots the player.
       [
         [["d", 5, 4], ["d", 6, 4], ["d", 5, 5],
           ["d", 12, 4], ["d", 13, 4]],

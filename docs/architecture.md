@@ -13,7 +13,7 @@
 | `src/player/` | 训练角色移动、独立物理体和角色 E 八向显示 |
 | `src/weapons/` | 独立长剑挂点、贴图变换与长剑动作数据 |
 | `src/combat/` | 训练营与空中庭院共用的动作状态机、矩形命中检测、伤害结算和程序化特效 |
-| `src/enemies/` | 训练木桩、静态碰撞和受击显示 |
+| `src/enemies/` | 训练木桩、日曜广场机器人、空中庭院异种的行为、攻击与受击表现 |
 | `src/ui/` | 血条、动作键、暂停遮罩和调试面板 |
 | `src/assets/` | 由 Vite 打包的占位图像和音频 |
 | `tests/` | Vitest 输入、受击和事件注销检查 |
@@ -82,10 +82,21 @@
 |---|---|
 | [skyGarden.ts](../src/config/skyGarden.ts) | 三张地图的地砖、障碍、入口、出口、波次以及战斗参数。距离用 px，速度用 px/s，动作计时用 ms |
 | [SkyGardenMap.ts](../src/levels/SkyGardenMap.ts) | 以同一份网格绘制平台和泳池、布置 Arcade 静态碰撞。障碍破坏时同步清除外观和碰撞，将该格恢复为地砖并使追击距离缓存失效 |
-| [SkyGardenScene.ts](../src/scenes/SkyGardenScene.ts) | 组装地图、敌群与战斗控制器。悬空花廊的同波敌群按距离和视线分别激活。全部波次清空后等待残响选择，再开放出口 |
-| [GardenMonster.ts](../src/enemies/GardenMonster.ts) | 浮游体近身圆形预警、晶爪兽直线冲刺、鸣铃花远程落点。护栏和障碍物约束追击与冲刺 |
+| [GardenNavigation.ts](../src/levels/GardenNavigation.ts) | 按玩家所在格建立共享距离场。直接追击受阻时，检查距离更短的邻格及身体通行宽度。漫游和归位使用独立路线，绕过障碍并尽量跳过多余的拐点 |
+| [SkyGardenScene.ts](../src/scenes/SkyGardenScene.ts) | 组装地图、敌群、孢子和战斗控制器。按存活异种清场，最后一波留出死亡演出时间，再展示残响选择 |
+| [GardenAwareness.ts](../src/enemies/GardenAwareness.ts) | 以敌群为单位判断玩家距离和视线。发现玩家后用较大的追击维持距离和短暂宽限，脱离后结束追击 |
+| [GardenIdleMotion.ts](../src/enemies/GardenIdleMotion.ts) | 按怪种和个体随机选择停留、水平往返和短程漫游。选择可达位置，转身前后短暂停顿。被引出出生区域的异种在离战后走回出生点 |
+| [GardenMonster.ts](../src/enemies/GardenMonster.ts) | 待机、追击、蓄力、出招、后摇和死亡。浮游体弹撞、晶爪兽冲刺、鸣铃花扇射在蓄力开始时锁定路径。普通受击叠加短反馈，致死当帧撤去预警、攻击与碰撞 |
+| [gardenMonsterSteering.ts](../src/enemies/gardenMonsterSteering.ts) | 合成追击、退步和异种间的让位。等待出招时也能主动散开，同点时按固定顺序给碰到的异种相反的让位方向 |
+| [GardenAttackCadence.ts](../src/enemies/GardenAttackCadence.ts) | 分别为同群的起手和预计出手留出间隔。场景优先更新最久未起手的异种，减少前排反复抢占时机 |
+| [gardenAttackPath.ts](../src/levels/gardenAttackPath.ts) | 按身体半宽或孢子半径截停攻击路径，预警和出招使用同一条路径。生效时扫过各更新间已走的路段，并用地图视线阻止隔墙判定 |
+| [GardenSporeVolleys.ts](../src/enemies/GardenSporeVolleys.ts) | 管理已射出的孢子。每轮最多结算一次，已射出的孢子在施放者死亡后仍可飞行，清场或结算时收回 |
 | [SkyGardenHud.ts](../src/ui/SkyGardenHud.ts) | 生命、闪避、波次、首关教程及占位残响弹窗。通讯台词沿用章节数据，按台词类型呈现 |
 
 进入下一张地图时场景传递关卡序号和当前生命值，重新建立战斗对象及镜头边界。镜头随角色平滑移动，输入层通过主镜头换算鼠标世界坐标，HUD 和弹窗固定在视口。暂停时冻结物理、战斗计时、镜头与补间，清空玩家输入。场景关闭时注销输入监听，Phaser 释放场景对象、补间及碰撞器。空中庭院的 `T` 从第一张地图重新出勤，训练营的 `T` 重开训练。两处均可用 `M` 返回主菜单。
+
+异种攻击按[空中庭院配置](../src/config/skyGarden.ts)推进，时间用毫秒，距离用世界像素，速度用世界像素/秒。弹撞和冲刺每次至多产生一次命中请求，孢子按整轮去重。命中请求统一由场景处理闪避无敌、受击保护和玩家扣血。同群间隔按蓄力和预计出手分别计算，浮游体与鸣铃花另有跨群的同类间隔。
+
+待机移动和追击都按 Arcade Physics 结算后的身体中心位移选取四向立绘。静止和微小位移保留最近朝向，斜向边界留出缓冲以减少来回切帧。异种起手时根据锁定向量选取朝向，出招与后摇沿用该方向。发生斜向攻击时，四向贴图使用较接近的方向，预警、位移和判定沿同一个完整锁定向量。每种异种各方向共用显示比例，独立注册锚点以对齐身体下沿。
 
 空中庭院按需加载普通战斗曲。每张地图的第一波敌人出现时开始循环，波次间持续播放，区域清场或出勤失败时淡出。音乐随关卡暂停和恢复，并由 [AudioManager.ts](../src/core/AudioManager.ts) 在关卡关闭时释放。
