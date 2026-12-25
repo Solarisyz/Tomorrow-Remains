@@ -1,0 +1,69 @@
+import entranceArt from "../assets/levels/floating-school-entrance.png";
+import corridorArt from "../assets/levels/floating-school-corridor.png";
+import classroomArt from "../assets/levels/floating-school-classroom.png";
+import labArt from "../assets/levels/floating-school-lab.png";
+import type { Point } from "../core/contracts";
+
+export type SchoolStage = "entrance" | "corridor" | "classroom" | "lab";
+type Bounds = readonly [left: number, top: number, right: number, bottom: number];
+type Waypoint = Point & { name: string; action: string };
+type SchoolMap = {
+  name: string;
+  section: string;
+  texture: string;
+  url: string;
+  spawn: Point;
+  bounds: Bounds;
+  barriers: readonly Bounds[];
+  goal: Waypoint;
+  exit?: Waypoint;
+  next?: SchoolStage;
+};
+
+export const schoolInteractionKey = "F";
+export const schoolInteractionRadius = 48;
+
+// 以 1280 × 720 画布像素标注地面轮廓、角色脚下的出生点和交互点。
+export const floatingSchool: Record<SchoolStage, SchoolMap> = {
+  entrance: {
+    name: "悬浮教学楼入口", section: "第一章    ·    过渡区域",
+    texture: "floating-school-entrance", url: entranceArt,
+    spawn: { x: 640, y: 650 },
+    bounds: [116, 257, 1168, 720],
+    barriers: [[116, 542, 567, 720], [713, 542, 1168, 720], [253, 257, 481, 303]],
+    goal: { x: 366, y: 329, name: "休息站", action: "使用休息站" },
+  },
+  corridor: {
+    name: "断裂走廊", section: "错位的教学楼    1 / 3",
+    texture: "floating-school-corridor", url: corridorArt,
+    spawn: { x: 244, y: 278 },
+    bounds: [96, 211, 1180, 610],
+    // 北侧断口不可通行，南侧玻璃栏杆外的步道连通两翼。
+    barriers: [
+      [152, 211, 348, 232],
+      [450, 211, 784, 266], [428, 266, 805, 309],
+      [379, 309, 845, 349], [350, 349, 879, 424],
+      [371, 424, 864, 455], [401, 455, 852, 504],
+    ],
+    goal: { x: 1035, y: 245, name: "教室入口", action: "进入失重教室" },
+    next: "classroom",
+  },
+  classroom: {
+    name: "失重教室", section: "错位的教学楼    2 / 3",
+    texture: "floating-school-classroom", url: classroomArt,
+    spawn: { x: 120, y: 548 },
+    bounds: [45, 216, 1235, 647],
+    barriers: [[45, 216, 106, 247], [542, 622, 733, 647]],
+    goal: { x: 1176, y: 244, name: "实验区入口", action: "前往晶化实验区" },
+    next: "lab",
+  },
+  lab: {
+    name: "晶化实验区", section: "错位的教学楼    3 / 3",
+    texture: "floating-school-lab", url: labArt,
+    spawn: { x: 162, y: 248 },
+    bounds: [114, 212, 1192, 623],
+    barriers: [[990, 212, 1192, 237], [1084, 278, 1177, 331]],
+    goal: { x: 1129, y: 354, name: "稳定节点", action: "重算返航坐标" },
+    exit: { x: 1047, y: 264, name: "天台裂口", action: "检查天台通路" },
+  },
+};

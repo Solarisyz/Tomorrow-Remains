@@ -5,7 +5,8 @@ import { CombatFeedback } from "../combat/CombatFeedback";
 import { combatConfig } from "../config/combat";
 import gameConfig from "../config/game.json";
 import {
-  gardenCameraLagMs, gardenCenter, gardenCombat as rules, gardenGroupWakeRange, skyGardenMaps,
+  gardenCameraLagMs, gardenCenter, gardenCombat as rules,
+  gardenMonsterAction, skyGardenMaps, type GardenMonsterKind,
 } from "../config/skyGarden";
 import { sounds } from "../core/assets";
 import { AudioManager } from "../core/AudioManager";
@@ -13,15 +14,18 @@ import type { Point } from "../core/contracts";
 import { Health } from "../core/Health";
 import { InputManager } from "../core/InputManager";
 import { restartKey } from "../core/keyBindings";
+import { GardenAttackCadence } from "../enemies/GardenAttackCadence";
+import { GardenAwareness } from "../enemies/GardenAwareness";
 import { GardenMonster } from "../enemies/GardenMonster";
+import { GardenSporeVolleys } from "../enemies/GardenSporeVolleys";
 import { SkyGardenMap } from "../levels/SkyGardenMap";
 import { PlaceholderPlayer } from "../player/PlaceholderPlayer";
 import { skyGardenDialogue, type StoryLine } from "../story/chapterOne";
-import { SkyGardenHud } from "../ui/SkyGardenHud";
+import { ExpeditionHud } from "../ui/ExpeditionHud";
 import { WeaponMount } from "../weapons/WeaponMount";
 import { sceneKeys } from "./sceneKeys";
 
-type Phase = "warning" | "combat" | "reward" | "exit" | "complete" | "failed";
+type Phase = "warning" | "combat" | "clearing" | "reward" | "exit" | "failed";
 type Stage = { stage?: number; health?: number };
 
 export class SkyGardenScene extends Phaser.Scene {
@@ -36,16 +40,18 @@ export class SkyGardenScene extends Phaser.Scene {
   private captionUntil = 0;
   private protectedUntil = 0;
   private monsters: GardenMonster[] = [];
-  private readonly awakeGroups = new Set<number>();
+  private cadence = new GardenAttackCadence();
+  private awareness = new GardenAwareness();
   private player!: PlaceholderPlayer;
   private combat!: CombatController;
   private feedback!: CombatFeedback;
   private health!: Health;
   private weapon!: WeaponMount;
   private map!: SkyGardenMap;
-  private hud!: SkyGardenHud;
+  private hud!: ExpeditionHud;
   private controls!: InputManager;
   private monstersGroup!: Phaser.Physics.Arcade.Group;
+  private spores!: GardenSporeVolleys;
   private grounds!: Phaser.GameObjects.Graphics;
   private exitName!: Phaser.GameObjects.Text;
   private audio!: AudioManager;
@@ -73,7 +79,6 @@ export class SkyGardenScene extends Phaser.Scene {
     this.captionUntil = 0;
     this.protectedUntil = 0;
     this.monsters = [];
-    this.awakeGroups.clear();
     const { name, tiles, entry } = this.stageMap;
     this.map = new SkyGardenMap(this, tiles, this.stage);
     this.player = new PlaceholderPlayer(this);
@@ -85,6 +90,7 @@ export class SkyGardenScene extends Phaser.Scene {
     if (data.health !== undefined) this.health.takeDamage({ amount: rules.health - data.health });
     this.weapon = new WeaponMount(this, gameConfig.player.weaponOffset);
     this.monstersGroup = this.physics.add.group();
+    this.spores = new GardenSporeVolleys(this);
     this.physics.add.collider(this.player.collider, this.map.walls);
     this.physics.add.collider(this.monstersGroup, this.map.walls);
     this.grounds = this.add.graphics().setDepth(-3);
@@ -93,7 +99,7 @@ export class SkyGardenScene extends Phaser.Scene {
       color: "#ebfdff", backgroundColor: "#183951", fontFamily: "Microsoft YaHei, sans-serif",
       fontSize: "13px", padding: { x: 8, y: 4 },
     }).setOrigin(0.5, 1).setDepth(6).setVisible(false);
-    this.hud = new SkyGardenHud(this, name, this.stage + 1, skyGardenMaps.length);
+    this.hud = new ExpeditionHud(this, name, `空中庭院    ${this.stage + 1} / ${skyGardenMaps.length}`);
     this.hud.setHealth(this.health.state);
     this.controls = new InputManager(this);
     this.combat = new CombatController();
@@ -119,7 +125,11 @@ export class SkyGardenScene extends Phaser.Scene {
       this.captionUntil = 0;
       this.hud.setCaption();
     }
-    if (this.phase === "reward" || this.phase === "failed" || this.phase === "complete") return;
+    if (this.phase === "clearing") {
+      if (this.timeMs >= this.deadline) this.showReward();
+      return;
+    }
+    if (this.phase === "reward" || this.phase === "failed") return;
     this.centerCamera(1 - Math.exp(-delta / gardenCameraLagMs));
     this.updatePlayer(Math.min(delta / 1000, combatConfig.maxDelta));
     this.updateTutorial();
@@ -130,24 +140,7 @@ export class SkyGardenScene extends Phaser.Scene {
       if (this.timeMs >= this.deadline) this.spawnWave();
       else this.drawWarning();
     }
-    if (this.phase === "combat") {
-      const player = this.player.position;
-      this.map.trackPlayer(player);
-      for (const monster of this.monsters) {
-        if (!this.awakeGroups.has(monster.group)
-          && Phaser.Math.Distance.BetweenPoints(player, monster.position) <= gardenGroupWakeRange
-          && this.map.lineClear(player, monster.position)) this.awakeGroups.add(monster.group);
-      }
-      for (const monster of this.monsters) {
-        if (!this.awakeGroups.has(monster.group)) continue;
-        monster.update(this.timeMs, player, this.map, this.monsters, this.hurtPlayer);
-        if (this.health.state.current === 0) {
-          this.finish(false);
-          return;
-        }
-      }
-      if (this.monsters.length === 0) this.clearWave();
-    }
+    if (this.phase === "combat") this.updateMonsters();
     if (this.phase === "exit" && Phaser.Math.Distance.BetweenPoints(
       this.player.position, gardenCenter(this.stageMap.exit),
     ) < rules.exitRadius) this.advance();
@@ -183,15 +176,39 @@ export class SkyGardenScene extends Phaser.Scene {
     }
     this.hud.setDodge(dodgeDirection ? this.combat.elapsed / combatConfig.dodgeDuration
       : Number(!attack || this.combat.canCancel));
-    if (targets.length === 0 || this.monsters.length === 0) return;
-    const count = this.monsters.length;
-    this.monsters = this.monsters.filter(monster => {
-      if (monster.health.current > 0) return true;
-      monster.destroy();
-      return false;
-    });
-    if (count !== this.monsters.length) this.showCount(this.monsters.length);
   }
+
+  private updateMonsters(): void {
+    if (this.monsters.some(monster => monster.defeated)) {
+      this.monsters = this.monsters.filter(monster => !monster.defeated);
+      this.showCount(this.monsters.length);
+    }
+    if (this.monsters.length === 0) {
+      this.clearWave();
+      return;
+    }
+    const player = this.player.position;
+    this.map.navigation.track(player);
+    this.awareness.update(this.timeMs, player, this.monsters, (from, to) => this.map.lineClear(from, to));
+    const updateOrder = [...this.monsters].sort((a, b) => a.lastWindup - b.lastWindup);
+    for (const monster of updateOrder) {
+      monster.update(
+        this.timeMs, this.awareness.isAlert(monster.group), player, this.map, this.monsters,
+        this.requestWindup, this.spores, this.hurtPlayer,
+      );
+      if (this.health.state.current === 0) {
+        this.fail();
+        return;
+      }
+    }
+    this.spores.update(this.timeMs, player, this.map, this.hurtPlayer);
+    if (this.health.state.current === 0) this.fail();
+  }
+
+  private readonly combatClock = (): number => this.timeMs;
+
+  private readonly requestWindup = (kind: GardenMonsterKind, group: number): boolean =>
+    this.cadence.request(kind, group, this.timeMs);
 
   private readonly onEnemyHit = (position: Point, amount: number): void => {
     this.feedback.hit(position, amount, this.combat.comboIndex === 3);
@@ -221,11 +238,11 @@ export class SkyGardenScene extends Phaser.Scene {
 
   private spawnWave(): void {
     const groups = this.stageMap.waves[this.wave];
-    this.awakeGroups.clear();
-    if (groups.length === 1) this.awakeGroups.add(0);
+    this.cadence = new GardenAttackCadence();
+    this.awareness = new GardenAwareness();
     this.monsters = groups.flatMap((spawns, group) => spawns.map(([kind, c, r], index) => {
       const at = gardenCenter([c, r]);
-      const enemy = new GardenMonster(this, `${this.wave}-${group}-${index}`, kind, at, index, this.timeMs, group, this.onEnemyHit);
+      const enemy = new GardenMonster(this, `${this.wave}-${group}-${index}`, kind, at, index, this.combatClock, group, this.onEnemyHit);
       this.monstersGroup.add(enemy.collider);
       return enemy;
     }));
@@ -239,16 +256,22 @@ export class SkyGardenScene extends Phaser.Scene {
   }
 
   private clearWave(): void {
+    this.spores.clear();
     if (this.wave + 1 < this.stageMap.waves.length) {
       this.wave++;
       this.startWarning(rules.spawnWarningMs);
       return;
     }
-    this.phase = "reward";
+    this.phase = "clearing";
+    this.deadline = this.timeMs + gardenMonsterAction.deathMs;
     this.fadeBattleMusic();
     this.stopPlayerCombat();
     this.hud.setStatus("区域已清空");
     this.hud.setPrompt("");
+  }
+
+  private showReward(): void {
+    this.phase = "reward";
     if (this.stage === 0) this.showCaption(skyGardenDialogue.echo, 4300);
     this.hud.showReward(() => {
       if (this.phase !== "reward") return;
@@ -279,7 +302,7 @@ export class SkyGardenScene extends Phaser.Scene {
       this.hud.setPrompt("晶爪兽会沿红线冲刺   ·   横移或按 Space 闪避");
     } else if (this.tutorial === 0 && this.timeMs >= 5400) {
       this.tutorial = 1;
-      this.hud.setPrompt("面朝异种，逐次点击左键连击   ·   离开橙色预警圈");
+      this.hud.setPrompt("面朝异种，逐次点击左键连击   ·   横移躲开浮游体的橙色弹撞路线");
     }
   }
 
@@ -289,28 +312,28 @@ export class SkyGardenScene extends Phaser.Scene {
   }
 
   private advance(): void {
-    if (this.lastStage) {
-      this.finish(true);
-      return;
-    }
     this.leaving = true;
     this.player.body.stop();
     this.controls.reset();
+    const health = this.health.state.current;
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      this.scene.restart({ stage: this.stage + 1, health: this.health.state.current });
+      if (this.lastStage) this.scene.start(sceneKeys.floatingSchool, { health });
+      else this.scene.restart({ stage: this.stage + 1, health });
     });
     this.cameras.main.fadeOut(230, 26, 66, 94);
   }
 
-  private finish(success: boolean): void {
-    this.phase = success ? "complete" : "failed";
+  private fail(): void {
+    this.phase = "failed";
+    this.spores.clear();
     this.fadeBattleMusic();
     this.stopPlayerCombat();
     this.physics.world.pause();
     this.grounds.clear();
     this.hud.setPrompt("");
-    this.hud.setStatus(success ? "数据已上传" : "出勤中止");
-    this.hud.showResult(success, this.restart, this.menu);
+    this.hud.setStatus("出勤中止");
+    this.hud.showResult("返航锚已启动", "生命体征濒危，凛已撤离界隙。可重新从庭院入口出勤。",
+      this.restart, this.menu);
   }
 
   private stopPlayerCombat(): void {
@@ -334,7 +357,7 @@ export class SkyGardenScene extends Phaser.Scene {
 
   private togglePause(event?: KeyboardEvent): void {
     if (event?.repeat || this.leaving || this.phase === "reward"
-      || this.phase === "failed" || this.phase === "complete") return;
+      || this.phase === "failed") return;
     this.paused = !this.paused;
     this.player.body.stop();
     this.controls.reset();

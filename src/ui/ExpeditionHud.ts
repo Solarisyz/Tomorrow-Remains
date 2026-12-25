@@ -6,7 +6,7 @@ import { button, label, palette } from "./academyWidgets";
 const paper = 0x122c42;
 const ice = "#a1edf2";
 
-export class SkyGardenHud {
+export class ExpeditionHud {
   private readonly status: Phaser.GameObjects.Text;
   private readonly health: Phaser.GameObjects.Text;
   private readonly healthBar: Phaser.GameObjects.Rectangle;
@@ -15,7 +15,7 @@ export class SkyGardenHud {
   private readonly caption: Phaser.GameObjects.Text;
   private modal?: Phaser.GameObjects.Container;
 
-  constructor(private readonly scene: Phaser.Scene, mapName: string, stage: number, total: number) {
+  constructor(private readonly scene: Phaser.Scene, mapName: string, section: string) {
     const panels = scene.add.graphics();
     panels.fillStyle(paper, 0.94)
       .fillRoundedRect(28, 22, 306, 66, 9)
@@ -33,7 +33,7 @@ export class SkyGardenHud {
       .setBackgroundColor("#122c42").setPadding(16, 8, 16, 8).setVisible(false);
     scene.add.container(0, 0, [
       panels,
-      label(scene, 46, 31, `空中庭院    ${stage} / ${total}`, 14, ice, true),
+      label(scene, 46, 31, section, 14, ice, true),
       label(scene, 46, 49, mapName, 24, palette.text, true),
       label(scene, 960, 32, "朝雾凛", 15, palette.text, true),
       label(scene, 1174, 53, "生命", 12, palette.muted),
@@ -82,24 +82,28 @@ export class SkyGardenHud {
     }
   }
 
+  showRest(confirm: () => void): void {
+    const panel = this.dialog("教学楼休息站", "选择一项整备。当前选项为占位。", 244);
+    panel.add([
+      this.fixedButton(473, 152, "检查补给", confirm, true),
+      this.fixedButton(640, 152, "整理装备", confirm),
+      this.fixedButton(807, 152, "校准终端", confirm),
+    ]);
+  }
+
   showPause(resume: () => void, restart: () => void, menu: () => void): void {
-    const panel = this.dialog("调查暂停", "Esc 继续   ·   T 重新出勤   ·   M 返回主菜单", 244);
+    const panel = this.dialog("调查暂停", "Esc 继续   ·   T 从入口重开   ·   M 返回主菜单", 244);
     panel.add([
       this.fixedButton(473, 152, "继续调查", resume, true),
-      this.fixedButton(640, 152, "重新出勤", restart),
+      this.fixedButton(640, 152, "从入口重开", restart),
       this.fixedButton(807, 152, "返回主菜单", menu),
     ]);
   }
 
-  showResult(success: boolean, restart: () => void, menu: () => void): void {
-    const panel = this.dialog(
-      success ? "空中庭院调查完成" : "返航锚已启动",
-      success ? "观测数据已上传。前方通往错位的教学楼。"
-        : "生命体征濒危，凛已撤离界隙。可重新从庭院入口出勤。",
-      244,
-    );
+  showResult(title: string, description: string, restart: () => void, menu: () => void): void {
+    const panel = this.dialog(title, description, 244);
     panel.add([
-      this.fixedButton(547, 158, "重新出勤", restart),
+      this.fixedButton(547, 158, "从入口重开", restart),
       this.fixedButton(733, 158, "返回主菜单", menu, true),
     ]);
   }

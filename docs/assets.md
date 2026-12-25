@@ -73,12 +73,51 @@
 |---|---|
 | [garden-sky.png](../src/assets/levels/garden-sky.png)，`garden-sky` | 1672 × 941，OpenAI 内置图像生成工具参考用户提供的[空中庭院背景](../art/reference/background/04-garden.png)绘制。提示要求从斜俯视呈现下方晴海市、蓝色海岸、云和日光，留出关卡平台叠绘空间 |
 | [空中庭院背景](../art/reference/background/04-garden.png)，`garden-view` | 1672 × 941，用户提供的背景参考，用于主菜单 |
-| [garden-monsters.png](../src/assets/levels/garden-monsters.png)，`garden-monsters` | 1536 × 1024 RGBA，内置图像工具依次根据[浮游体](../art/reference/monsters/m1/Drifter_Front.png)、[晶爪兽](../art/reference/monsters/m2/Shardfang_B2_Front.png)、[鸣铃花](../art/reference/monsters/m3/Bellflower_Front.png)的正面参考提取透明立绘。提示要求保持正面姿态、轮廓与颜色，移除浅色背景和投影，按三列分开 |
+| [garden-drifter-views.png](../src/assets/levels/garden-drifter-views.png)，`garden-drifter-views` | 浮游体四向用图，来自 [m1 三视图](../art/reference/monsters/m1)，原生侧面朝右 |
+| [garden-shardfang-views.png](../src/assets/levels/garden-shardfang-views.png)，`garden-shardfang-views` | 晶爪兽四向用图，采用 B-27 定稿的晶甲兽造型，原生侧面朝左 |
+| [garden-bellflower-views.png](../src/assets/levels/garden-bellflower-views.png)，`garden-bellflower-views` | 鸣铃花四向用图，来自 [m3 三视图](../art/reference/monsters/m3)，原生侧面朝左 |
+| `m02` 晶甲兽参考三视图（[正面](../art/reference/monsters/m2/Shardfang_B2_Front.png)、[侧面](../art/reference/monsters/m2/Shardfang_B2_Side.png)、[背面](../art/reference/monsters/m2/Shardfang_B2_Back.png)） | 正背面 1254 × 1254，侧面 1536 × 1024，RGB PNG。OpenAI 内置图像工具依据用户确认的 A1 概念绘制，统一低伏四足、楔形头部、分片肩甲、镂空晶核和两片悬浮背晶 |
+| [garden-monsters.png](../src/assets/levels/garden-monsters.png) | 初版正面立绘图集，保留作素材档案 |
 | [garden-fixtures.png](../src/assets/levels/garden-fixtures.png)，`garden-fixtures` | 1536 × 1024 RGBA，OpenAI 内置图像工具参考同一背景的校园物件与透视。提示要求生成俯视、透明底的两种花坛、长椅、售货机、晶簇花坛与观测台 |
 | [SkyGardenMap.ts](../src/levels/SkyGardenMap.ts) | Phaser Graphics 按网格绘制平台、泳池、玻璃护栏与悬浮地砖，从校园设施图集中选用花台、自助售货机和晶体簇 |
 | [sky-garden-combat.mp3](../src/assets/audio/battle/sky-garden-combat.mp3)，`sky-garden-combat` | 32 秒、48 kHz 立体声。OpenAI Sound 为本作生成的普通战斗音乐，修整电平与循环接点后转码，空中庭院三张地图共用。作为 Demo 占位音轨，发布许可和署名要求待核实 |
 
-怪物原画及庭院参考由用户放入仓库。原画的作者、可发布许可和署名要求待核实，当前以 Demo 素材使用。
+三张游戏图集均为 1536 × 1024 RGBA PNG，由 OpenAI 内置 ImageGen 基于本地三视图提取。生成提示要求保留各参考的轮廓、姿势、细节、配色和比例，将正面、侧面、背面从左到右分列，移除背景、投影与装饰。Phaser 在启动时为图集预采样，减少战斗尺寸下的细边闪烁，再按[裁切与支点表](../src/core/assets.ts)注册三帧，运行时镜像侧面。初版怪物原画及庭院参考由用户放入仓库。作者、可发布许可和署名要求待核实，当前以 Demo 素材使用。
+
+## 悬浮教学楼
+
+四张场景图由 OpenAI 内置图像工具生成，参考[日曜广场](../src/assets/levels/academy-plaza.png)和[空中庭院背景](../art/reference/background/04-garden.png)的绘制风格与校舍材质。原图为 1672 × 941 RGB PNG，运行时适配至 1280 × 720。按 Demo 占位素材管理，投递前核对发布许可与署名。
+
+| 文件 | 用途 |
+| --- | --- |
+| [floating-school-entrance.png](../src/assets/levels/floating-school-entrance.png) | 教学楼前坪、休息站和入楼前的通讯背景 |
+| [floating-school-corridor.png](../src/assets/levels/floating-school-corridor.png) | 断裂走廊、西翼至东翼的南侧通路 |
+| [floating-school-classroom.png](../src/assets/levels/floating-school-classroom.png) | 漂浮的教室陈设和窗外倒悬的晴海市 |
+| [floating-school-lab.png](../src/assets/levels/floating-school-lab.png) | 晶化地面、稳定节点及通往上层的裂口 |
+
+### 地图生成提示词
+
+每张图的完整提示词由同一段风格提示词和对应的地图提示词拼接。
+
+共用风格
+
+> Create one finished full-bleed widescreen 16:9 environment bitmap for an original Japanese anime sci-fi school top-down action game. Fixed high oblique top-down orthographic camera, yaw zero: floor axes align to screen horizontal/vertical, with the visible faces of north walls, no rotated isometric diamond, no horizon perspective. Style inputs 1 and 2 are references for the clean hand-painted anime finish and white ceramic / slim champagne metal campus architecture only. Use the same coherent new zone palette of moonstone white ceramic, muted periwinkle and slate-blue structures, lavender mist, ice cyan lit glass, tiny warm amber details. Soft diffuse overcast skylight, finely painted texture and crisp legible tile edges. Moody, luminous and full color. This area belongs to the same school but is much cooler and quieter than the sunny green outdoor garden. Entire scene is an actual in-game map, only a single playable floor in view, with small props at human scale. Keep route surfaces visually uncluttered for a 45-pixel tall player at 1280x720. No people, no humanoids, no monsters, no text, no labels, no UI, no watermark, no framing.
+
+悬浮教学楼入口
+
+> Map: entry apron of a floating teaching building, stable exterior platform in deep violet clouds. The building runs along the very top, a row of lavender school windows and a striking central white framed double entrance door at x50% y25%. To its left at x34% y37% place ONE small distinctive teal illuminated campus rest kiosk with a slim canopy, a bench and two amber lights. A broad uninterrupted rectangular pearl tile landing from x15–85%, y36–79%, horizontal clean front lip at y80%, thin translucent glass side rails. A shorter path from bottom centre attaches near x50% y80% and extends down into the frame. Pale violet cloud abyss beyond the rails, a few offset small levitating tile pieces well off platform. Camera wide, make the entrance landing and walkable edges extremely readable.
+
+断裂走廊
+
+> Map: dislocated indoor school corridor broken in mid-air. Two large horizontal polished rectangular corridor wings with broken rear walls, white door frames and teal glass. The walkable floor is a clear U shape: west wing from x13–43% y30–75%, east wing from x57–87% y28–75%; at the lower front a visibly INTACT broad horizontal connector crossing x35–65% y63–80% unites both wings. Central open dark indigo cloud chasm from x43–57% y22–63% with exposed shattered rear tile edges, no route across that gap. Show a few corridor fragments visibly suspended above that abyss, no debris cluttering the path. North wall at x76% has one lit lavender doorway to the next classroom. No roof, straight floor axes, enough clear pale flooring to walk all the way around the chasm via the foreground span.
+
+失重教室
+
+> Map: weightless modern classroom, high-clearance room with its roof removed. Broad uninterrupted cool pearl rectangular classroom floor x12–88% y31–83%, clear central and right aisle. Back wall is an iconic full-width series of big school windows along y8–32%. Through windows show a distinctly UPSIDE-DOWN detailed coastal city, attached at the top and skyscrapers pointing downward into violet sky, framed by window mullions. At left and upper centre in front of windows, neatly spaced recognizable tan school desks, open books and small terracotta plant pots hang in midair at staggered heights with clearly separated soft shadows. Leave the lower half and right aisle quiet clean tiles. Exit door on right part of upper wall. Readable plain architecture with cutaway sidewalls, floating props mainly in the background half.
+
+晶化实验区
+
+> Map: split-level science lab and stable anchor room, top-down orthographic cutaway. One broad rectangular playable science lab platform with x13–88% y33–82% floor. Left edge and rear have low cabinets, glass sample vials and neatly integrated white lab benches hugging walls. The entire MIDDLE of the walkable floor has been replaced by an extensive FLUSH flat sheet of transparent faceted ice-blue crystal fused to pearl tiles, pale and legible, with visible slab beneath it. Upper left wall has lab doorway. On the right half of the back wall at x75% y30% show a distinct tall thin vertical space rift of icy white-lavender light, revealing a separate offset upper school landing visible through the tear; dark violet clouds beyond. Small compact floor-mounted technical anchor on the right side near the rift with a turquoise ring, no other main objects in the middle. Magical sci-fi refractions, spare blue-violet atmosphere and clear continuous route across the solid crystal floor.
 
 ## 第一章序幕
 

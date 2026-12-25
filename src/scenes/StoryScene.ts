@@ -1,6 +1,7 @@
 import Phaser from "phaser";
+import { floatingSchool } from "../config/floatingSchool";
 import { storyTextures } from "../core/assets";
-import { chapterOne, type StoryEvent } from "../story/chapterOne";
+import { chapterOne, schoolArrival, type StoryEvent } from "../story/chapterOne";
 import { StoryAudio } from "../story/StoryAudio";
 import { label, palette } from "../ui/academyWidgets";
 import { StoryDialogue } from "../ui/StoryDialogue";
@@ -8,11 +9,14 @@ import { sceneKeys } from "./sceneKeys";
 
 const glyphMs = 35;
 const narrationGlyphMs = 75;
+type StoryStart = { section?: "schoolArrival"; health?: number };
 
 export class StoryScene extends Phaser.Scene {
   private dialogue!: StoryDialogue;
   private soundtrack!: StoryAudio;
   private background?: Phaser.GameObjects.Image;
+  private script: readonly StoryEvent[] = chapterOne;
+  private health?: number;
   private nextIndex = 0;
   private glyphs: string[] | null = null;
   private typed = 0;
@@ -27,7 +31,9 @@ export class StoryScene extends Phaser.Scene {
     StoryAudio.preload(this);
   }
 
-  create(): void {
+  create({ section, health }: StoryStart = {}): void {
+    this.script = section === "schoolArrival" ? schoolArrival : chapterOne;
+    this.health = health;
     this.nextIndex = 0;
     this.background = undefined;
     this.glyphs = null;
@@ -79,7 +85,7 @@ export class StoryScene extends Phaser.Scene {
   }
 
   private playNext = (): void => {
-    const event = chapterOne[this.nextIndex++];
+    const event = this.script[this.nextIndex++];
     switch (event.type) {
       case "background":
         this.changeBackground(event);
@@ -99,7 +105,13 @@ export class StoryScene extends Phaser.Scene {
         break;
       case "end":
         this.soundtrack.close();
-        this.dialogue.fadeOut(() => this.fadeToBlack(() => this.scene.start(sceneKeys[event.destination])));
+        this.dialogue.fadeOut(() => this.fadeToBlack(() => {
+          if (event.destination === "floatingSchool") {
+            this.scene.start(sceneKeys.floatingSchool, { stage: "corridor", health: this.health });
+          } else {
+            this.scene.start(sceneKeys.mission);
+          }
+        }));
         break;
     }
   };
@@ -108,7 +120,9 @@ export class StoryScene extends Phaser.Scene {
     const camera = this.cameras.main;
     const placeImage = () => {
       const { width, height } = this.scale.gameSize;
-      this.background = this.add.image(width / 2, height / 2, storyTextures.backgrounds[event.image])
+      const texture = event.image === "schoolEntrance" ? floatingSchool.entrance.texture
+        : storyTextures.backgrounds[event.image];
+      this.background = this.add.image(width / 2, height / 2, texture)
         .setDisplaySize(width, height).setDepth(-1);
       return this.background;
     };

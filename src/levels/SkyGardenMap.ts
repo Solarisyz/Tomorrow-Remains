@@ -7,8 +7,9 @@ import {
 import { textures } from "../core/assets";
 import type { DamageRequest, DamageResult, Point } from "../core/contracts";
 import { Health } from "../core/Health";
+import { clipGardenAttack } from "./gardenAttackPath";
+import { GardenNavigation } from "./GardenNavigation";
 
-const adjacent: readonly Cell[] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const { x, y, tileWidth: w, tileHeight: h } = gardenGrid;
 type Obstacle = CombatTarget & {
   cell: Cell;
@@ -23,18 +24,15 @@ export class SkyGardenMap {
   readonly walls: Phaser.Physics.Arcade.StaticGroup;
   readonly viewWidth: number;
   readonly viewHeight: number;
+  readonly navigation: GardenNavigation;
   private readonly tiles: string[];
-  private readonly width: number;
-  private readonly distances: Int16Array;
   private readonly obstacles = new Set<Obstacle>();
-  private goal = -1;
 
   constructor(private readonly scene: Phaser.Scene, tiles: readonly string[], theme: number) {
     this.tiles = [...tiles];
-    this.width = tiles[0].length;
-    this.distances = new Int16Array(this.width * tiles.length);
+    this.navigation = new GardenNavigation(this.tiles);
     this.walls = scene.physics.add.staticGroup();
-    const mapWidth = this.width * w;
+    const mapWidth = tiles[0].length * w;
     const mapHeight = tiles.length * h;
     scene.physics.world.setBounds(x, y, mapWidth, mapHeight);
     this.viewWidth = Math.max(scene.scale.gameSize.width, mapWidth + x * 2);
@@ -109,7 +107,7 @@ export class SkyGardenMap {
   }
 
   visibleObstacles(origin: Point): CombatTarget[] {
-    return [...this.obstacles].filter(obstacle => this.lineClear(origin, obstacle.position, 0, obstacle.cell));
+    return [...this.obstacles].filter(obstacle => this.lineClear(origin, obstacle.position, obstacle.cell));
   }
 
   private damageObstacle(obstacle: Obstacle, damage: DamageRequest): DamageResult {
@@ -127,7 +125,7 @@ export class SkyGardenMap {
     const [column, row] = obstacle.cell;
     const line = this.tiles[row];
     this.tiles[row] = line.slice(0, column) + "." + line.slice(column + 1);
-    this.goal = -1;
+    this.navigation.invalidate();
     this.obstacles.delete(obstacle);
     this.walls.remove(obstacle.wall, true, true);
     obstacle.sprite.destroy();
@@ -182,56 +180,21 @@ export class SkyGardenMap {
     if (!hasFloor(column + 1, row)) rail(g, px + w, py, px + w, py + h);
   }
 
-  trackPlayer(point: Point): void {
-    const [column, row] = gardenCellAt(point);
-    const cell = row * this.width + column;
-    if (cell === this.goal || !gardenWalkable(this.tiles, column, row)) return;
-    this.goal = cell;
-    this.distances.fill(-1);
-    this.distances[cell] = 0;
-    const frontier = [cell];
-    for (let i = 0; i < frontier.length; i++) {
-      const index = frontier[i];
-      const c = index % this.width;
-      const r = Math.floor(index / this.width);
-      for (const [dc, dr] of adjacent) {
-        const next = (r + dr) * this.width + c + dc;
-        if (!gardenWalkable(this.tiles, c + dc, r + dr) || this.distances[next] >= 0) continue;
-        this.distances[next] = this.distances[index] + 1;
-        frontier.push(next);
-      }
-    }
+  attackPath(origin: Point, direction: Point, reach: number, clearance: number) {
+    return clipGardenAttack(this.tiles, origin, direction, reach, clearance);
   }
 
-  chase(from: Point, target: Point): Point {
-    if (this.lineClear(from, target, 13)) return target;
-    const [c, r] = gardenCellAt(from);
-    const distance = this.distances[r * this.width + c];
-    for (const [dc, dr] of adjacent) {
-      const nextDistance = this.distances[(r + dr) * this.width + c + dc];
-      if (!gardenWalkable(this.tiles, c + dc, r + dr) || nextDistance !== distance - 1 || nextDistance < 0) continue;
-      const next = gardenCenter([c + dc, r + dr]);
-      if (this.lineClear(from, next, 12)) return next;
-      return gardenCenter([c, r]);
-    }
-    return target;
-  }
-
-  lineClear(from: Point, to: Point, clearance = 0, endCell?: Cell): boolean {
+  lineClear(from: Point, to: Point, endCell?: Cell): boolean {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const distance = Math.hypot(dx, dy);
     const steps = Math.max(1, Math.ceil(distance / 9));
-    const sideX = distance ? -dy / distance * clearance : 0;
-    const sideY = distance ? dx / distance * clearance : 0;
     for (let step = 0; step <= steps; step++) {
       const px = from.x + dx * step / steps;
       const py = from.y + dy * step / steps;
-      for (const side of clearance ? [-1, 0, 1] : [0]) {
-        const [c, r] = gardenCellAt({ x: px + sideX * side, y: py + sideY * side });
-        if (endCell?.[0] === c && endCell[1] === r) continue;
-        if (!gardenWalkable(this.tiles, c, r)) return false;
-      }
+      const [c, r] = gardenCellAt({ x: px, y: py });
+      if (endCell?.[0] === c && endCell[1] === r) continue;
+      if (!gardenWalkable(this.tiles, c, r)) return false;
     }
     return true;
   }

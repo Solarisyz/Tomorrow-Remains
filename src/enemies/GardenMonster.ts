@@ -1,32 +1,51 @@
 import Phaser from "phaser";
 import type { CombatTarget } from "../combat/CombatTypes";
-import { gardenLungeReach, gardenLungeSpeed, gardenMonsters, type GardenMonsterKind } from "../config/skyGarden";
-import { textures } from "../core/assets";
+import {
+  gardenIdle, gardenLunges, gardenMonsterAction, gardenMonsterBodySize, gardenMonsters, gardenMonsterTactics, gardenSpores,
+  type GardenMonsterKind,
+} from "../config/skyGarden";
+import { gardenMonsterArt, gardenMonsterTextureScale } from "../core/assets";
 import type { DamageRequest, DamageResult, Point } from "../core/contracts";
 import { Health } from "../core/Health";
 import { normalize } from "../core/inputState";
+import { attackContact, attackPathPoint, type GardenAttackPath } from "../levels/gardenAttackPath";
 import type { SkyGardenMap } from "../levels/SkyGardenMap";
+import { gardenAttackFacing, gardenFacingVector, gardenMovementFacing, type GardenFacing } from "./gardenFacing";
+import { GardenIdleMotion } from "./GardenIdleMotion";
+import { gardenCrowd, gardenRetreat, gardenSteer, moveAlong, turnDirection } from "./gardenMonsterSteering";
+import type { GardenSporeVolleys } from "./GardenSporeVolleys";
 
-type Mode = "hunt" | "warning" | "lunge" | "recover";
+type LungeAttack = { type: "lunge"; path: GardenAttackPath; speed: number; radius: number };
+type LockedAttack = LungeAttack | { type: "spores"; paths: readonly GardenAttackPath[] };
+
+type Action =
+  | { phase: "idle" }
+  | { phase: "hunt"; readyAt: number }
+  | { phase: "windup"; started: number; attack: LockedAttack }
+  | { phase: "lunge"; started: number; attack: LungeAttack; distance: number; connected: boolean }
+  | { phase: "release"; started: number }
+  | { phase: "recover"; started: number }
+  | { phase: "dead" };
 
 export class GardenMonster implements CombatTarget {
   readonly collider: Phaser.GameObjects.Zone;
   private readonly body: Phaser.Physics.Arcade.Body;
   private readonly hp: Health;
   private readonly spec: typeof gardenMonsters[GardenMonsterKind];
+  private readonly art: typeof gardenMonsterArt[GardenMonsterKind];
   private readonly sprite: Phaser.GameObjects.Image;
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private readonly marks: Phaser.GameObjects.Graphics;
   private readonly bar: Phaser.GameObjects.Graphics;
-  private mode: Mode = "hunt";
-  private next = 0;
-  private target: Point;
-  private origin: Point;
-  private direction: Point = { x: 1, y: 0 };
-  private chargeDistance = 0;
-  private lungeHit = false;
-  private flashUntil = 0;
-  private time: number;
+  private readonly idle: GardenIdleMotion;
+  private action: Action = { phase: "idle" };
+  private facing: GardenFacing = "down";
+  private lastPosition: Point;
+  private lastUpdateAt: number;
+  private attackDirection: Point = gardenFacingVector.down;
+  private hurtAt = -Infinity;
+  private lastWindupAt: number;
+  private retreatStarted?: number;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -34,162 +53,373 @@ export class GardenMonster implements CombatTarget {
     private readonly kind: GardenMonsterKind,
     at: Point,
     private readonly phase: number,
-    time: number,
+    private readonly clock: () => number,
     readonly group: number,
     private readonly onHit: (position: Point, amount: number) => void,
   ) {
     this.spec = gardenMonsters[kind];
+    this.art = gardenMonsterArt[kind];
     this.hp = new Health(this.spec.hp);
-    this.origin = at;
-    this.target = at;
-    this.collider = scene.add.zone(at.x, at.y, 24, 24);
+    this.collider = scene.add.zone(at.x, at.y, gardenMonsterBodySize, gardenMonsterBodySize);
     scene.physics.add.existing(this.collider);
     this.body = this.collider.body as Phaser.Physics.Arcade.Body;
     this.body.setCollideWorldBounds(true);
-    this.shadow = scene.add.ellipse(at.x, at.y, this.spec.width * 0.8, 16, 0x285472, 0.29);
-    this.sprite = scene.add.image(at.x, at.y, textures.gardenMonsters, this.spec.frame)
-      .setDepth(1).setOrigin(0.5, 1).setDisplaySize(this.spec.width, this.spec.height);
+    this.lastPosition = at;
+    this.shadow = scene.add.ellipse(at.x, at.y, this.art.shadowWidth, 16, 0x285472, 0.29);
+    this.sprite = scene.add.image(at.x, at.y, this.art.key, "front").setDepth(1);
     this.marks = scene.add.graphics().setDepth(-2);
     this.bar = scene.add.graphics().setDepth(5);
-    this.time = time;
-    this.next = time + 200 + phase * 84;
+    const time = clock();
+    this.idle = new GardenIdleMotion(kind, at, time);
+    this.lastUpdateAt = time;
+    this.lastWindupAt = time;
     this.draw(time);
   }
 
   get health() { return this.hp.state; }
   get position(): Point { return this.body.center; }
+  get defeated(): boolean { return this.action.phase === "dead"; }
+  get lastWindup(): number { return this.lastWindupAt; }
 
   takeDamage(request: DamageRequest): DamageResult {
     const result = this.hp.takeDamage(request);
     if (result.applied > 0) {
-      this.flashUntil = this.time + 105;
+      this.hurtAt = this.clock();
       this.onHit(this.position, result.applied);
+      if (result.defeated) this.die();
     }
     return result;
   }
 
-  update(time: number, player: Point, map: SkyGardenMap, neighbors: readonly GardenMonster[], hit: (damage: number) => void): void {
-    this.time = time;
+  update(
+    time: number, alert: boolean, player: Point, map: SkyGardenMap, neighbors: readonly GardenMonster[],
+    requestWindup: (kind: GardenMonsterKind, group: number) => boolean, spores: GardenSporeVolleys,
+    hit: (damage: number) => void,
+  ): void {
+    if (this.action.phase === "dead") return;
+    if (this.action.phase === "idle" && alert) this.action = { phase: "hunt", readyAt: time + 170 + this.phase * 55 };
+    else if (this.action.phase === "hunt" && !alert) this.setIdle(time);
+    const action = this.action;
     const here = this.position;
+    if (action.phase === "idle" || action.phase === "hunt") {
+      this.setFacing(gardenMovementFacing({
+        x: here.x - this.lastPosition.x,
+        y: here.y - this.lastPosition.y,
+      }, this.facing));
+    }
     this.marks.clear();
-    if (this.mode === "hunt") {
-      const inRange = Phaser.Math.Distance.BetweenPoints(here, player) <= this.spec.range
-        && map.lineClear(here, player, this.kind === "s" ? 12 : 0);
-      if (inRange) {
-        this.body.stop();
-        if (time >= this.next) this.warn(time, player, map);
-      } else {
-        const to = map.chase(here, player);
-        let dx = to.x - here.x;
-        let dy = to.y - here.y;
-        for (const other of neighbors) {
-          if (other === this) continue;
-          const ox = here.x - other.position.x;
-          const oy = here.y - other.position.y;
-          const gap = Math.hypot(ox, oy);
-          if (gap > 1 && gap < 31) {
-            dx += ox / gap * (31 - gap);
-            dy += oy / gap * (31 - gap);
-          }
+    switch (action.phase) {
+      case "idle":
+        this.idleMove(time, map, neighbors);
+        break;
+      case "hunt":
+        this.hunt(time, action.readyAt, player, map, neighbors, requestWindup);
+        break;
+      case "windup":
+        if (time - action.started >= this.spec.windupMs) this.release(time, action.attack, player, map, spores, hit);
+        break;
+      case "lunge":
+        this.sweepLunge(time, action, player, map, hit);
+        break;
+      case "release":
+        if (time - action.started >= gardenSpores.releaseMs) this.recover(action.started + gardenSpores.releaseMs);
+        break;
+      case "recover":
+        if (time - action.started >= this.spec.recoveryMs) {
+          if (alert) this.action = { phase: "hunt", readyAt: time };
+          else this.setIdle(time);
         }
-        const aim = normalize(dx, dy);
-        this.body.setVelocity(aim.x * this.spec.speed, aim.y * this.spec.speed);
-      }
+        break;
     }
-    if (this.mode === "warning") {
-      if (time < this.next) this.drawWarning(time);
-      else if (this.kind === "s") {
-        this.mode = "lunge";
-        this.next = time + this.chargeDistance / gardenLungeSpeed * 1000;
-        this.lungeHit = false;
-        this.body.setVelocity(this.direction.x * gardenLungeSpeed, this.direction.y * gardenLungeSpeed);
-      } else {
-        if (Phaser.Math.Distance.BetweenPoints(this.target, player) <= this.spec.radius
-          && map.lineClear(this.target, player)
-          && (this.kind === "b" || map.lineClear(here, player))) hit(this.spec.damage);
-        this.impact(this.target, this.spec.radius, this.spec.color);
-        this.recover(time);
-      }
-    }
-    if (this.mode === "lunge") {
-      if (!this.lungeHit && Phaser.Math.Distance.BetweenPoints(here, player) <= this.spec.radius
-        && map.lineClear(here, player)) {
-        this.lungeHit = true;
-        hit(this.spec.damage);
-      }
-      if (time >= this.next || this.body.blocked.none === false) this.recover(time);
-    }
-    if (this.mode === "recover" && time >= this.next) this.mode = "hunt";
+    this.lastPosition = { ...this.position };
+    this.lastUpdateAt = time;
     this.draw(time);
   }
 
-  destroy(): void {
-    this.collider.destroy();
-    this.shadow.destroy();
-    this.sprite.destroy();
-    this.marks.destroy();
-    this.bar.destroy();
+  private setIdle(time: number): void {
+    this.action = { phase: "idle" };
+    this.retreatStarted = undefined;
+    this.idle.resume(time);
   }
 
-  private warn(time: number, player: Point, map: SkyGardenMap): void {
-    const { x, y } = this.position;
-    this.mode = "warning";
-    this.origin = { x, y };
-    this.target = this.kind === "b" ? { ...player } : this.origin;
-    this.next = time + this.spec.windupMs;
-    if (this.kind !== "s") return;
-    this.direction = normalize(player.x - x, player.y - y, { x: 1, y: 0 });
-    this.chargeDistance = 0;
-    for (let step = 8; step <= gardenLungeReach; step += 8) {
-      const candidate = { x: x + step * this.direction.x, y: y + step * this.direction.y };
-      if (!map.lineClear(this.origin, candidate, 12)) break;
-      this.target = candidate;
-      this.chargeDistance = step;
+  private idleMove(time: number, map: SkyGardenMap, neighbors: readonly GardenMonster[]): void {
+    const here = this.position;
+    const movement = this.idle.update(time, here, map.navigation, target => !neighbors.some(peer =>
+      peer !== this && Math.hypot(peer.position.x - target.x, peer.position.y - target.y) < gardenMonsterBodySize));
+    const desired = movement
+      ? gardenSteer(map.navigation, here, movement.target, { x: 0, y: 0 }, movement.speed)
+      : { x: 0, y: 0 };
+    const current = this.body.velocity;
+    const dx = desired.x - current.x;
+    const dy = desired.y - current.y;
+    const seconds = (time - this.lastUpdateAt) / 1000;
+    const change = Math.hypot(dx, dy);
+    const blend = change > 0 ? Math.min(1, gardenIdle.acceleration * seconds / change) : 1;
+    const next = { x: current.x + dx * blend, y: current.y + dy * blend };
+    const clear = map.navigation.canTravel(here, moveAlong(here, next, seconds));
+    const velocity = clear ? next : desired;
+    this.body.setVelocity(velocity.x, velocity.y);
+  }
+
+  private hunt(
+    time: number, readyAt: number, player: Point, map: SkyGardenMap,
+    neighbors: readonly GardenMonster[], requestWindup: (kind: GardenMonsterKind, group: number) => boolean,
+  ): void {
+    const here = this.position;
+    const dx = player.x - here.x;
+    const dy = player.y - here.y;
+    const distance = Math.hypot(dx, dy);
+    const direction = normalize(dx, dy, gardenFacingVector[this.facing]);
+    const inRange = distance <= this.spec.range && map.lineClear(here, player);
+    let destination: Point | undefined;
+    let lunge: LungeAttack | undefined;
+    let canAttack = false;
+    if (!inRange) {
+      this.retreatStarted = undefined;
+      destination = map.navigation.chase(here, player);
+    } else if (this.kind === "b") {
+      destination = this.sporePosition(time, player, direction, distance, map);
+      canAttack = !destination;
+    } else if (this.kind === "s") {
+      const attack = this.lunge("s", here, direction, map);
+      const canReach = this.canCharge(attack, distance);
+      if (canReach && !this.crowdedLane(attack.path, distance, neighbors)) {
+        lunge = attack;
+      } else {
+        destination = this.findChargePosition(player, direction, distance, map, neighbors);
+        if (!destination && canReach) lunge = attack;
+        if (!destination && !lunge) destination = map.navigation.chase(here, player);
+      }
+      canAttack = !!lunge;
+    } else {
+      const { standOff, backOffBelow } = gardenMonsterTactics.d;
+      lunge = this.lunge("d", here, direction, map);
+      canAttack = lunge.path.length + lunge.radius >= distance;
+      if (distance < backOffBelow) destination = gardenRetreat(map.navigation, here, direction, player, distance, standOff);
+      else if (!canAttack || distance > standOff + 4) destination = map.navigation.chase(here, player);
     }
-  }
-
-  private drawWarning(time: number): void {
-    const { color, radius, windupMs } = this.spec;
-    const progress = Phaser.Math.Clamp(1 - (this.next - time) / windupMs, 0, 1);
-    const g = this.marks;
-    const { x, y } = this.target;
-    if (this.kind === "s") {
-      const { x: ox, y: oy } = this.origin;
-      g.lineStyle(radius * 2, 0x943922, 0.23).lineBetween(ox, oy, x, y);
-      g.lineStyle(4, 0x9f3020, 0.9).lineBetween(ox, oy, x, y);
-      g.lineStyle(9, color, 0.9).lineBetween(ox, oy, Phaser.Math.Linear(ox, x, progress), Phaser.Math.Linear(oy, y, progress));
-      g.fillStyle(color, 0.8).fillCircle(x, y, 7);
+    const { push, crowded } = gardenCrowd(this, neighbors);
+    const velocity = gardenSteer(map.navigation, here, destination, push, this.spec.speed);
+    const hasRoom = !crowded || (velocity.x === 0 && velocity.y === 0);
+    if (canAttack && hasRoom && time >= readyAt && requestWindup(this.kind, this.group)) {
+      this.body.stop();
+      this.windUp(time, direction, map, lunge);
       return;
     }
-    g.fillStyle(color, 0.2).fillCircle(x, y, radius);
-    g.lineStyle(3, color).strokeCircle(x, y, radius);
-    g.fillStyle(color, 0.4).fillCircle(x, y, radius * progress);
-    if (this.kind === "b") g.lineStyle(2, color, 0.55).strokeCircle(x, y, radius + 7);
+    this.body.setVelocity(velocity.x, velocity.y);
   }
 
-  private impact(point: Point, radius: number, color: number): void {
-    const hit = this.scene.add.circle(point.x, point.y, radius, color, 0.5).setDepth(-1)
-      .setStrokeStyle(3, color);
-    this.scene.tweens.add({ targets: hit, alpha: 0, scale: 1.23, duration: 240, onComplete: () => hit.destroy() });
+  private sporePosition(time: number, player: Point, direction: Point, distance: number, map: SkyGardenMap) {
+    const { backOffBelow, standOff, approachAbove, backOffMs } = gardenMonsterTactics.b;
+    const here = this.position;
+    if (distance >= standOff) this.retreatStarted = undefined;
+    if (distance < backOffBelow) this.retreatStarted ??= time;
+    if (this.retreatStarted !== undefined && time - this.retreatStarted < backOffMs) {
+      const retreat = gardenRetreat(map.navigation, here, direction, player, distance, standOff);
+      if (retreat) return retreat;
+    }
+    if (distance > approachAbove) return map.navigation.chase(here, player);
+  }
+
+  private lunge(kind: "d" | "s", from: Point, direction: Point, map: SkyGardenMap): LungeAttack {
+    const { reach, speed, hitRadius } = gardenLunges[kind];
+    const path = map.attackPath({ ...from }, direction, reach, gardenMonsterBodySize / 2);
+    return { type: "lunge", path, speed, radius: hitRadius };
+  }
+
+  private canCharge(attack: LungeAttack, distance: number): boolean {
+    return attack.path.length >= Math.max(distance - attack.radius, Math.min(distance, gardenMonsterTactics.s.minCharge));
+  }
+
+  private crowdedLane(path: GardenAttackPath, distance: number, neighbors: readonly GardenMonster[]): boolean {
+    const limit = Math.min(distance, path.length);
+    return neighbors.some(other => {
+      if (other === this) return false;
+      const along = (other.position.x - path.origin.x) * path.direction.x + (other.position.y - path.origin.y) * path.direction.y;
+      return along > 0 && along < limit && !!attackContact(path, 0, limit, other.position, gardenMonsterTactics.s.laneRadius);
+    });
+  }
+
+  private findChargePosition(
+    player: Point, toward: Point, distance: number, map: SkyGardenMap, neighbors: readonly GardenMonster[],
+  ): Point | undefined {
+    const { lineOffset, minCharge } = gardenMonsterTactics.s;
+    const radius = Math.max(minCharge, Math.min(distance, this.spec.range - 12));
+    const turn = Math.atan2(lineOffset, radius);
+    const wideTurn = Math.atan2(lineOffset * 2, radius);
+    const away = { x: -toward.x, y: -toward.y };
+    const side = this.phase % 2 ? -1 : 1;
+    for (const angle of [turn * side, -turn * side, wideTurn * side, -wideTurn * side]) {
+      const radial = turnDirection(away, angle);
+      const next = moveAlong(player, radial, radius);
+      if (!map.navigation.canTravel(this.position, next) || !map.lineClear(next, player)) continue;
+      const attack = this.lunge("s", next, { x: -radial.x, y: -radial.y }, map);
+      if (this.canCharge(attack, radius) && !this.crowdedLane(attack.path, radius, neighbors)) return next;
+    }
+  }
+
+  private windUp(time: number, direction: Point, map: SkyGardenMap, lunge?: LungeAttack): void {
+    const origin = { ...this.position };
+    this.lastWindupAt = time;
+    this.retreatStarted = undefined;
+    this.attackDirection = direction;
+    this.setFacing(gardenAttackFacing(direction));
+    let attack: LockedAttack;
+    if (lunge) attack = lunge;
+    else {
+      const { count, spacingDegrees, reach, radius } = gardenSpores;
+      const center = Math.atan2(direction.y, direction.x);
+      const paths = Array.from({ length: count }, (_, index) => {
+        const angle = center + Phaser.Math.DegToRad((index - (count - 1) / 2) * spacingDegrees);
+        return map.attackPath(origin, { x: Math.cos(angle), y: Math.sin(angle) }, reach, radius);
+      });
+      attack = { type: "spores", paths };
+    }
+    this.action = { phase: "windup", started: time, attack };
+  }
+
+  private setFacing(facing: GardenFacing): void {
+    if (facing === this.facing) return;
+    this.facing = facing;
+    if (facing === "down" || facing === "up") {
+      this.sprite.setFrame(facing === "down" ? "front" : "back").setFlipX(false);
+    } else {
+      this.sprite.setFrame("side").setFlipX(facing !== this.art.sideFacing);
+    }
+  }
+
+  private release(
+    time: number, attack: LockedAttack, player: Point, map: SkyGardenMap, spores: GardenSporeVolleys,
+    hit: (damage: number) => void,
+  ): void {
+    if (attack.type === "spores") {
+      this.action = { phase: "release", started: time };
+      spores.fire(attack.paths, time);
+      return;
+    }
+    const action = { phase: "lunge" as const, started: time, attack, distance: 0, connected: false };
+    this.action = action;
+    this.sweepLunge(time, action, player, map, hit);
+  }
+
+  private sweepLunge(
+    time: number, action: Extract<Action, { phase: "lunge" }>, player: Point, map: SkyGardenMap,
+    hit: (damage: number) => void,
+  ): void {
+    const { path, speed, radius } = action.attack;
+    const distance = Math.min(path.length, (time - action.started) * speed / 1000);
+    const position = attackPathPoint(path, distance);
+    // 位移和判定使用预警时截停的中心路径，包括低帧率跨过终点的最后一段。
+    this.body.reset(position.x, position.y);
+    if (!action.connected) {
+      const contact = attackContact(path, action.distance, distance, player, radius);
+      if (contact && map.lineClear(contact, player)) {
+        action.connected = true;
+        hit(this.spec.damage);
+      }
+    }
+    action.distance = distance;
+    const tail = attackPathPoint(path, Math.max(0, distance - 42));
+    this.marks.lineStyle(radius * 1.2, this.spec.color, 0.46).lineBetween(tail.x, tail.y, position.x, position.y);
+    this.marks.fillStyle(this.spec.color, 0.40).fillCircle(position.x, position.y, radius * 0.65);
+    if (distance >= path.length) this.recover(time);
   }
 
   private recover(time: number): void {
     this.body.stop();
-    this.mode = "recover";
-    this.next = time + this.spec.recoveryMs;
+    this.action = { phase: "recover", started: time };
+  }
+
+  private drawWarning(attack: LockedAttack, progress: number): void {
+    const g = this.marks;
+    const color = this.spec.color;
+    if (attack.type === "spores") {
+      for (const path of attack.paths) {
+        if (path.length === 0) continue;
+        const end = attackPathPoint(path, path.length);
+        const front = attackPathPoint(path, path.length * progress);
+        g.lineStyle(2, color, 0.45).lineBetween(path.origin.x, path.origin.y, end.x, end.y);
+        g.lineStyle(4, color, 0.82).lineBetween(path.origin.x, path.origin.y, front.x, front.y);
+        g.fillStyle(color, 0.92).fillCircle(front.x, front.y, 4);
+      }
+      return;
+    }
+    const { path, radius } = attack;
+    const end = attackPathPoint(path, path.length);
+    const front = attackPathPoint(path, path.length * progress);
+    const { x, y } = path.origin;
+    g.lineStyle(2 * radius, color, 0.28).lineBetween(x, y, end.x, end.y);
+    g.fillStyle(color, 0.28).fillCircle(x, y, radius).fillCircle(end.x, end.y, radius);
+    g.lineStyle(2, color, 0.85).strokeCircle(end.x, end.y, radius);
+    g.lineStyle(6, color, 0.98).lineBetween(x, y, front.x, front.y);
+    g.fillStyle(color, 0.92).fillCircle(front.x, front.y, 5);
   }
 
   private draw(time: number): void {
     const { x, y } = this.position;
-    const lift = this.kind === "s" ? 1 : 9 + Math.sin(time / 185 + this.phase) * 3;
-    this.shadow.setPosition(x, y + 6);
-    this.sprite.setPosition(x, y + 5 - lift);
-    if (time < this.flashUntil) this.sprite.setTintFill(0xfdf5e9);
-    else this.sprite.clearTint();
-    if (this.body.velocity.x !== 0) this.sprite.setFlipX(this.body.velocity.x < 0);
+    const action = this.action;
+    const { color, windupMs } = this.spec;
+    const floating = this.kind === "s" ? 1 : 9 + Math.sin(time / 185 + this.phase) * 3;
+    let lift = floating;
+    let offset = 0;
+    let stretchX = 1;
+    let stretchY = 1;
+    if (action.phase === "windup") {
+      const progress = Phaser.Math.Clamp((time - action.started) / windupMs, 0, 1);
+      this.drawWarning(action.attack, progress);
+      lift *= 1 - progress * 0.55;
+      offset = -progress * (this.kind === "s" ? 10 : 6);
+      stretchX += progress * (this.kind === "b" ? -0.24 : 0.14);
+      stretchY -= progress * (this.kind === "d" ? 0.36 : 0.23);
+      this.marks.fillStyle(color, 0.28 + progress * 0.35).fillCircle(x, y, 9 + progress * 7);
+      this.sprite.setTint(this.kind === "b" ? 0xffd4ff : 0xffe0b6);
+    } else if (action.phase === "lunge" || action.phase === "release") {
+      lift += this.kind === "d" ? 7 : 2;
+      stretchX = this.kind === "b" ? 1.25 : 1.10;
+      stretchY = this.kind === "s" ? 0.80 : 1.13;
+      this.sprite.setTint(this.kind === "b" ? 0xfbd5ff : 0xffe8bc);
+    } else {
+      this.sprite.clearTint();
+      if (action.phase === "recover") {
+        const recoil = Math.max(0, 1 - (time - action.started) / 175);
+        offset = -recoil * (this.kind === "d" ? 9 : 4);
+        stretchY -= recoil * 0.21;
+      }
+    }
+    const hurt = Math.max(0, 1 - (time - this.hurtAt) / gardenMonsterAction.hurtMs);
+    if (hurt > 0) {
+      this.sprite.setTintFill(hurt > 0.5 ? 0xfffbec : 0xffdabb);
+      stretchX += hurt * 0.13;
+      stretchY -= hurt * 0.10;
+    }
+    this.shadow.setPosition(x, y + 6).setScale(1 + (stretchX - 1) * 0.6, 1);
+    const scale = this.art.scale / gardenMonsterTextureScale;
+    this.sprite.setPosition(x + offset * this.attackDirection.x, y + 5 - lift + offset * this.attackDirection.y)
+      .setScale(scale * stretchX, scale * stretchY);
     const { current, max } = this.health;
-    const yBar = y - lift - this.spec.height - 2;
+    const yBar = y - lift - this.art.barOffset;
     this.bar.clear().fillStyle(0x153852, 0.9).fillRoundedRect(x - 20, yBar, 40, 6, 3);
     this.bar.fillStyle(current === max ? 0x92e1e8 : 0xffae73).fillRect(x - 18, yBar + 2, 36 * current / max, 2);
+  }
+
+  private die(): void {
+    this.action = { phase: "dead" };
+    this.body.stop();
+    this.body.enable = false;
+    this.collider.destroy();
+    this.bar.destroy();
+    this.marks.destroy();
+    this.sprite.setTintFill(this.kind === "b" ? 0xffc9f9 : 0xffe1a8);
+    const duration = gardenMonsterAction.deathMs;
+    this.scene.tweens.add({
+      targets: this.sprite, alpha: 0, y: this.sprite.y + (this.kind === "s" ? 8 : -15),
+      scaleX: this.sprite.scaleX * 0.62, scaleY: this.sprite.scaleY * 0.50, duration,
+      ease: "Quad.easeIn",
+      onComplete: () => this.sprite.destroy(),
+    });
+    this.scene.tweens.add({
+      targets: this.shadow, alpha: 0, duration,
+      onComplete: () => this.shadow.destroy(),
+    });
   }
 }

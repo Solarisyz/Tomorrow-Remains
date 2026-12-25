@@ -8,11 +8,11 @@ export type StoryLine =
   | { kind: "thought" | "dialogue" | "comms"; speaker: keyof typeof speakers; text: string };
 
 export type StoryEvent =
-  | { type: "background"; image: "opening" | "city" | "clubroom"; transition: "fadeIn" | "crossfade" | "fadeThrough"; sound?: "air" | "campus" }
+  | { type: "background"; image: "opening" | "city" | "clubroom" | "schoolEntrance"; transition: "fadeIn" | "crossfade" | "fadeThrough"; sound?: "air" | "campus" }
   | { type: "line"; line: StoryLine }
   | { type: "hold"; durationMs: number; caption?: string }
   | { type: "connect" }
-  | { type: "end"; destination: "mission" };
+  | { type: "end"; destination: "mission" | "floatingSchool" };
 
 export const chapterOne: readonly StoryEvent[] = [
   { type: "background", image: "opening", transition: "fadeIn", sound: "air" },
@@ -49,4 +49,18 @@ export const skyGardenDialogue = {
   entry: { kind: "comms", speaker: "maho", text: "返航锚连接正常。前面有几只浮游体，注意安全。" },
   echo: { kind: "dialogue", speaker: "rin", text: "共鸣残响？这里的以太浓度还挺高嘛。" },
   exit: { kind: "dialogue", speaker: "rin", text: "老师，庭院后面什么时候多了一栋楼？" },
+} as const satisfies Record<string, StoryLine>;
+
+export const schoolArrival: readonly StoryEvent[] = [
+  { type: "background", image: "schoolEntrance", transition: "fadeIn" },
+  { type: "line", line: { kind: "thought", speaker: "rin", text: "这台售货机还亮着……学园的入口怎么会浮在半空？" } },
+  { type: "connect" },
+  { type: "line", line: { kind: "comms", speaker: "maho", text: "凛，先别离开平台。空间读数又变了。" } },
+  { type: "line", line: { kind: "dialogue", speaker: "rin", text: "老师，原来的出口没了。前面只剩下这栋教学楼。" } },
+  { type: "line", line: { kind: "comms", speaker: "maho", text: "界隙正在向深层延伸。去实验区找稳定节点，我来重算返航坐标。" } },
+  { type: "end", destination: "floatingSchool" },
+];
+
+export const schoolDialogue = {
+  stabilized: { kind: "comms", speaker: "maho", text: "返航坐标已同步。右边的裂口接着上层天台。" },
 } as const satisfies Record<string, StoryLine>;
