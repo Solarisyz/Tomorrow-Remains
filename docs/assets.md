@@ -139,6 +139,8 @@
 | [侧面](../art/reference/monsters/m5/sky-ray-side.png) | 左侧平视，明确躯干厚度、上扬晶翼的侧影及腹部尾须的遮挡 |
 | [背面](../art/reference/monsters/m5/sky-ray-back.png) | 背向平视，明确脊背隆起、晶翼后缘与尾须根部 |
 | [左侧面备选图](../art/reference/monsters/m5/sky-ray-side-majestic.png) | OpenAI 内置 ImageGen 参考原左侧面与 A 版正面绘制。放大主体，以厚实的翼根和冷色边光加强体量 |
+| [左侧面备选图 · 配色修订](../art/reference/monsters/m5/sky-ray-side-majestic-v2.png) | 沿用较近构图，以珠白晶翼、青蓝海流、浅金尾须和蓝灰背景统一三视图色系 |
+| [背面 · 结构修订](../art/reference/monsters/m5/sky-ray-back-v2.png) | 以纵向晶脊和左右分流的青色水纹建立背面识别特征 |
 
 三视图均为独立 PNG。侧面和背面使用 OpenAI 内置 ImageGen，以已确认的 A 版正面设定图作为外形与画风参考。
 
