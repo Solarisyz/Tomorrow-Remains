@@ -1,15 +1,20 @@
 import Phaser from "phaser";
-import { Dodge } from "../combat/Dodge";
+import { RunState } from "../upgrades/RunState";
+import { BuildPanel } from "../ui/BuildPanel";
+import { DamageResolver } from "../combat/DamageResolver";
+import { CombatController } from "../combat/CombatController";
+import { CombatView } from "../combat/CombatView";
 import { combatConfig } from "../config/combat";
 import { academy } from "../config/academy";
 import config from "../config/game.json";
 import { textures } from "../core/assets";
-import { Health } from "../core/Health";
+
+import type { Point } from "../core/contracts";
 import { initialFacing } from "../core/inputState";
 import { InputManager } from "../core/InputManager";
 import { restartKey } from "../core/keyBindings";
 import { AcademyRobot } from "../enemies/AcademyRobot";
-import { AcademySlash } from "../levels/AcademySlash";
+import { academyAttacks } from "../levels/AcademySlash";
 import { PlaceholderPlayer } from "../player/PlaceholderPlayer";
 import { AcademyHud } from "../ui/AcademyHud";
 import { WeaponMount } from "../weapons/WeaponMount";
@@ -21,9 +26,12 @@ export class AcademyScene extends Phaser.Scene {
   private player!: PlaceholderPlayer;
   private weapon!: WeaponMount;
   private inputManager!: InputManager;
-  private health!: Health;
-  private dodge!: Dodge;
-  private slash!: AcademySlash;
+  private run!: RunState;
+  private combat!: CombatController;
+  private view!: CombatView;
+  private panel!: BuildPanel;
+  private carrying?: RunState;
+  private get health() { return this.run.hp; }
   private hud!: AcademyHud;
   private markers!: Phaser.GameObjects.Graphics;
   private enemies: AcademyRobot[] = [];
@@ -45,7 +53,8 @@ export class AcademyScene extends Phaser.Scene {
     this.waveIndex = 0;
     this.elapsed = 0;
     this.graceUntil = 0;
-    this.health = new Health(config.player.maxHealth);
+    this.run = this.carrying ?? new RunState();
+    this.carrying = undefined;
     const { x, y, width, height } = academy.bounds;
     this.physics.world.setBounds(x, y, width, height);
     this.add.image(0, 0, textures.academy).setOrigin(0)
@@ -60,16 +69,42 @@ export class AcademyScene extends Phaser.Scene {
     this.physics.add.collider(this.player.collider, this.robots);
     this.physics.add.collider(this.robots, this.robots);
     this.inputManager = new InputManager(this);
-    this.dodge = new Dodge();
-    this.slash = new AcademySlash(this);
+    const damage = new DamageResolver(Math.random,hit=>{
+      this.events.emit("combat:hit",hit);
+      if (hit.kind === "enemy" || !hit.applied) return;
+      const target=this.enemies.find(e=>e.id===hit.targetId);
+      if (target) {
+        this.view.hitStop.request(hit);
+        this.view.feedback.hit(target.position,hit.applied,hit.critical || hit.segment===3);
+      }
+    });
+    this.combat = new CombatController(academyAttacks,this.run,damage,true);
+    this.combat.skills.blocked = p => !this.physics.world.bounds.contains(p.x,p.y);
+    this.view = new CombatView(this,this.combat);
+    this.panel = new BuildPanel(this,this.run,()=>{
+      this.inputManager.reset();
+      if (this.phase === "clear") {
+        if (this.run.phase === "boss") this.scene.start(sceneKeys.menu);
+        else {
+          this.carrying = this.run;
+          this.scene.restart();
+        }
+      } else this.physics.world.resume();
+    });
     this.hud = new AcademyHud(this, {
+      stats: () => this.panel.stats(()=>this.panel.hide()),
       resume: () => this.togglePause(),
       retry: () => this.scene.restart(),
       menu: () => this.scene.start(sceneKeys.menu),
     });
     this.hud.showHealth(this.health.state);
     this.prepareWave();
+    this.physics.world.resume();
 
+    if (this.run.phase === "opening") {
+      this.freeze();
+      this.panel.select();
+    }
     const keyboard = this.input.keyboard!;
     keyboard.addKey("ESC").on("down", () => this.togglePause());
     keyboard.addKey(restartKey).on("down", () => this.scene.restart());
@@ -81,7 +116,8 @@ export class AcademyScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    if (this.paused || this.phase === "clear" || this.phase === "defeat") return;
+    if (this.view.hitStop.frozen) return;
+    if (this.run.phase === "opening" || this.paused || this.phase === "clear" || this.phase === "defeat") return;
     this.elapsed += delta;
     if (this.phase === "arrival") {
       if (this.elapsed >= this.spawnAt) this.spawnWave();
@@ -90,23 +126,12 @@ export class AcademyScene extends Phaser.Scene {
 
     const input = this.inputManager.sample(this.player.position);
     const world = this.physics.world;
-    if (this.dodge.direction) {
-      this.dodge.advance(world.stepsLastFrame / world.fps);
-    } else if (input.buttons.dodge.pressed && this.slash.cancelForDodge(this.elapsed)) {
-      this.dodge.start(input);
-    }
-
-    const direction = this.dodge.direction;
-    if (!direction) this.slash.update(this.elapsed, this.player.position, input, this.enemies);
-    this.player.move(input, direction ?? this.slash.facing, direction, this.slash.isAttacking(this.elapsed));
-    this.player.syncVisual(this.slash.facing, this.slash.pose, this.dodge.progress);
-    this.weapon.sprite.setVisible(!direction);
-    if (!direction) {
-      this.weapon.update(this.player.position, this.slash.facing, this.player.weaponGrip, this.slash.pose);
-      this.slash.drawTrail(this.elapsed, this.weapon.tip);
-    }
-    this.player.sprite.setAlpha(this.dodge.isInvulnerable ? 0.8 + 0.15 * Math.cos(this.dodge.elapsed * 60)
-      : this.elapsed < this.graceUntil ? 0.68 : 1);
+    const dt = Math.min(delta/1000,combatConfig.maxDelta);
+    const step = this.combat.dodgeDirection || this.combat.skills.cast?.id === "dash"
+      ? world.stepsLastFrame/world.fps : dt;
+    this.combat.update(step,input,this.player.position,this.enemies);
+    this.view.render(this.player,this.weapon,input,dt);
+    if (this.elapsed < this.graceUntil && !this.view.feedback.playerImpact.active) this.player.sprite.setAlpha(.68);
     if (this.phase !== "combat") return;
 
     let alive = 0;
@@ -114,7 +139,7 @@ export class AcademyScene extends Phaser.Scene {
       if (enemy.health.current === 0) continue;
       alive++;
       const damage = enemy.update(this.elapsed, this.player.position);
-      if (damage > 0 && !this.dodge.isInvulnerable && this.elapsed >= this.graceUntil) this.damagePlayer(damage, enemy.id);
+      if (damage > 0 && !this.combat.isInvulnerable && this.elapsed >= this.graceUntil) this.damagePlayer(damage, enemy.id, enemy.position);
       if (this.health.state.current === 0) return;
     }
     if (alive !== this.remaining) {
@@ -168,9 +193,11 @@ export class AcademyScene extends Phaser.Scene {
     }
   }
 
-  private damagePlayer(damage: number, sourceId: string): void {
+  private damagePlayer(damage: number, sourceId: string, source: Point): void {
+    const result = this.run.receiveDamage(this.combat.damage, damage, sourceId);
+    if (!result || !(result.applied || result.absorbed)) return;
     this.graceUntil = this.elapsed + academy.playerDamageGraceMs;
-    const result = this.health.takeDamage({ amount: damage, sourceId });
+    this.view.receiveHit(source, this.player, this.weapon, result.applied === 0);
     this.hud.showHealth(result.health);
     if (result.defeated) this.finish("defeat");
   }
@@ -178,18 +205,23 @@ export class AcademyScene extends Phaser.Scene {
   private finish(phase: "clear" | "defeat"): void {
     this.phase = phase;
     this.freeze();
-    this.slash.clear();
-    this.hud.showOverlay(phase);
+    if (phase === "clear") {
+      this.run.clear(this.run.stage);
+      this.panel.reward();
+    } else {
+      this.run.phase = "ended";
+      this.hud.showOverlay("defeat");
+    }
   }
 
   private freeze(): void {
     this.inputManager.reset();
-    this.player.body.setVelocity(0);
+    if (!this.combat.stunned || !this.paused) this.player.body.setVelocity(0);
     this.physics.world.pause();
   }
 
   private togglePause(): void {
-    if (this.phase === "clear" || this.phase === "defeat") return;
+    if (this.run.phase === "opening" || this.phase === "clear" || this.phase === "defeat") return;
     this.paused = !this.paused;
     if (this.paused) {
       this.freeze();
@@ -197,13 +229,16 @@ export class AcademyScene extends Phaser.Scene {
       this.hud.showOverlay("pause");
     } else {
       this.inputManager.reset();
+      this.panel.hide();
       this.hud.hideOverlay();
       this.tweens.resumeAll();
-      const direction = this.dodge.direction;
+      const direction = this.combat.dodgeDirection;
       if (direction) {
-        const speed = config.player.moveSpeed * combatConfig.dodgeSpeedMultiplier;
+        const speed = this.run.stats.value.speed * combatConfig.dodgeSpeedMultiplier;
         this.player.body.setVelocity(direction.x * speed, direction.y * speed);
       }
+      const velocity = this.combat.skills.movement?.velocity;
+      if (velocity) this.player.body.setVelocity(velocity.x,velocity.y);
       this.physics.world.resume();
     }
   }

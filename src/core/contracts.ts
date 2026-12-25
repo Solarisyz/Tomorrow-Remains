@@ -15,6 +15,8 @@ export interface ButtonState {
 export interface InputSnapshot {
   readonly move: Point;
   readonly pointerWorld: Point | null;
+  /** 动作按下瞬间的世界坐标，null 表示按移动朝向（如训练营 J）。 */
+  readonly actionPoints?: Partial<Record<"attack" | "skill1" | "skill2", Point | null>>;
   /** 最后一次非零移动方向，与鼠标世界坐标无关。 */
   readonly aim: Point;
   readonly buttons: Readonly<Record<GameplayAction, ButtonState>>;

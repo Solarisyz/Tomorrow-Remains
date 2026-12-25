@@ -217,6 +217,10 @@ export class SkyGardenMap {
     return target;
   }
 
+  blocked(point: Point): boolean {
+    return !gardenWalkable(this.tiles, ...gardenCellAt(point));
+  }
+
   lineClear(from: Point, to: Point, clearance = 0, endCell?: Cell): boolean {
     const dx = to.x - from.x;
     const dy = to.y - from.y;

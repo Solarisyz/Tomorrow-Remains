@@ -1,5 +1,7 @@
 import Phaser from "phaser";
-import { CombatFeedback } from "../combat/CombatFeedback";
+import { skills, type Skill } from "../config/build";
+import { CombatView } from "../combat/CombatView";
+import { DamageResolver } from "../combat/DamageResolver";
 import { CombatController } from "../combat/CombatController";
 import { combatConfig } from "../config/combat";
 import config from "../config/game.json";
@@ -15,7 +17,7 @@ import { WeaponMount } from "../weapons/WeaponMount";
 import { sceneKeys } from "./sceneKeys";
 
 export class GameScene extends Phaser.Scene {
-  private feedback!: CombatFeedback;
+  private view!: CombatView;
   lastHit?: { damage: number; name: string };
   combat!: CombatController;
   gameEvents!: GameEvents;
@@ -37,8 +39,23 @@ export class GameScene extends Phaser.Scene {
     this.paused = false;
     this.playerHealth = { current: config.player.maxHealth, max: config.player.maxHealth };
     this.lastHit = undefined;
-    this.feedback = new CombatFeedback(this);
-    this.combat = new CombatController();
+
+    this.combat = new CombatController(undefined,undefined,new DamageResolver(Math.random, hit => {
+      this.events.emit("combat:hit", hit);
+      this.view.hitStop.request(hit);
+    }));
+    this.combat.skills.enableRangeDebug();
+    this.view = new CombatView(this,this.combat,true);
+    // 训练营的默认技能固定，避免正式关卡的随机候选排除突进。
+    const { run } = this.combat;
+    run.choices = ["dash"];
+    run.choose(run.offerId, { id: "dash" });
+    this.view.trainingSkill(1,1);
+    const select = (e: KeyboardEvent) => {
+      if (!this.paused && /^[1-8]$/.test(e.key) && !e.repeat) this.view.trainingSkill((+e.key-1)%4,+e.key>4?1:0);
+    };
+    this.input.keyboard!.on("keydown",select);
+    this.events.once("shutdown",()=>this.input.keyboard!.off("keydown",select));
     this.gameEvents = new GameEvents();
     const room = new TrainingRoom(this);
     this.player = new PlaceholderPlayer(this);
@@ -50,11 +67,11 @@ export class GameScene extends Phaser.Scene {
     this.collisionBodies = [this.player.body, ...solids.map(({ body }) => body as Phaser.Physics.Arcade.StaticBody)];
 
     const audio = new AudioManager(this);
-    const offHit = this.gameEvents.on("target:damaged", ({ targetId, result }) => {
+    const offHit = this.gameEvents.on("target:damaged", ({ targetId, request, result }) => {
       audio.play(sounds.woodHit, config.audio.hitVolume);
       const target = this.targets.find((item) => item.id === targetId);
-      this.lastHit = { damage: result.applied, name: this.combat.attack?.displayName ?? "—" };
-      if (target) this.feedback.hit(target.position, result.applied, this.combat.comboIndex === 3);
+      this.lastHit = { damage: result.applied, name: skills[request.sourceId as Skill]?.name ?? this.combat.attack?.displayName ?? "—" };
+      if (target) this.view.feedback.hit(target.position, result.applied, this.combat.comboIndex === 3);
     });
     this.inputManager = new InputManager(this, true);
     const freeze = () => {
@@ -63,7 +80,9 @@ export class GameScene extends Phaser.Scene {
     this.game.events.on(Phaser.Core.Events.BLUR, freeze);
     this.game.events.on(Phaser.Core.Events.HIDDEN, freeze);
     this.inputSnapshot = this.inputManager.sample(this.player.position);
-    this.feedback.update(0, this.combat, this.player, this.weapon);
+    this.combat.skills.blocked = p => !this.physics.world.bounds.contains(p.x,p.y)
+      || room.solids.some(s=>s.getBounds().contains(p.x,p.y));
+    this.view.render(this.player, this.weapon, this.inputSnapshot);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.BLUR, freeze);
@@ -76,23 +95,23 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    if (this.view.hitStop.frozen) return;
     this.inputSnapshot = this.inputManager.sample(this.player.position);
     const dt = Math.min(delta / 1000, combatConfig.maxDelta);
     for (const target of this.targets) target.update(dt);
     // 闪避期间按实际物理步进计时，避免高刷新率下多走或少走一步。
     const world = this.physics.world;
-    const combatDt = this.combat.dodgeDirection ? world.stepsLastFrame / world.fps : dt;
+    const combatDt = this.combat.dodgeDirection || this.combat.skills.cast?.id === "dash" ? world.stepsLastFrame / world.fps : dt;
     this.combat.update(combatDt, this.inputSnapshot, this.player.position, this.targets);
-    const dodge = this.combat.dodgeDirection;
-    this.player.move(this.inputSnapshot, dodge ?? this.combat.facing, dodge, !!this.combat.attack);
-    this.feedback.update(dt, this.combat, this.player, this.weapon);
+    this.view.render(this.player, this.weapon, this.inputSnapshot, dt);
   }
 
   resetTargets(): void {
     if (this.paused) return;
     this.targets.forEach((target) => target.reset());
     this.lastHit = undefined;
-    this.feedback.reset();
+    this.view.hitStop.reset();
+    this.view.feedback.reset();
   }
 
   setPlayerHealth(health: HealthState): void {
@@ -108,9 +127,11 @@ export class GameScene extends Phaser.Scene {
     else {
       const direction = this.combat.dodgeDirection;
       if (direction) {
-        const speed = config.player.moveSpeed * combatConfig.dodgeSpeedMultiplier;
+        const speed = this.combat.run.stats.value.speed * combatConfig.dodgeSpeedMultiplier;
         this.player.body.setVelocity(direction.x * speed, direction.y * speed);
       }
+      const velocity = this.combat.skills.movement?.velocity;
+      if (velocity) this.player.body.setVelocity(velocity.x,velocity.y);
       this.scene.resume();
     }
     this.gameEvents.emit("pause:changed", this.paused);
@@ -120,5 +141,4 @@ export class GameScene extends Phaser.Scene {
     this.scene.stop(sceneKeys.ui);
     this.scene.restart();
   }
-
 }

@@ -15,7 +15,7 @@ export const academy = {
   spawn: { x: 640, y: 535 },
   entryMs: 950,
   playerDamageGraceMs: 500,
-  attack: { damage: 24, windupMs: 78, activeMs: 112, recoveryMs: 172 },
+  attack: { windupMs: 78, activeMs: 112, recoveryMs: 172 },
   waves: [
     {
       enemy: scout,

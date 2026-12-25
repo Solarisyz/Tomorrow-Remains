@@ -1,3 +1,5 @@
+import { skills } from "../config/build";
+import { drawSkillRange } from "./SkillRange";
 import type Phaser from "phaser";
 import type { CombatController } from "../combat/CombatController";
 import { inAttack } from "../combat/AttackResolver";
@@ -26,6 +28,8 @@ export class DebugPanel {
     }).setOrigin(1, 0).setDepth(9).setVisible(false);
   }
 
+  get visible() { return this.graphics.visible; }
+
   toggle(): void {
     const visible = !this.graphics.visible;
     this.graphics.setVisible(visible);
@@ -37,7 +41,7 @@ export class DebugPanel {
   private drawRange(combat: CombatController, origin: Point, target: Point): string {
     const g = this.range.clear();
     const { rangeAttack: attack, attackPhase, facing } = combat;
-    if (!attack) return "闪避中";
+    if (!attack) return combat.skills.cast ? "技能中" : "闪避中";
     const active = attackPhase === "active";
     const color = active ? 0x52ff98 : attackPhase === "startup" ? 0xffbf57
       : attackPhase === "preview" ? 0x74caff : 0x9aaabd;
@@ -66,7 +70,37 @@ export class DebugPanel {
     for (const body of bodies) {
       this.graphics.strokeRect(body.x, body.y, body.width, body.height);
     }
-    const range = this.drawRange(combat, position, target.position);
+    const controller = combat.skills;
+    const areas = controller.damageAreas;
+    const rows: string[] = [];
+    if (combat.attack || (!areas.length && !controller.cast)) {
+      rows.push(this.drawRange(combat, position, target.position));
+    } else this.range.clear();
+    for (const area of areas) {
+      const inside = area.covered.includes(target.id);
+      rows.push(drawSkillRange(this.graphics, area) + (inside ? " · 木桩在内" : " · 木桩在外"));
+      if (area.id === "wave") rows.push("绿线 地面判定  /  金线 剑气高度");
+    }
+    if (areas.length) {
+      const covered = areas.some(area => area.covered.includes(target.id));
+      this.graphics.lineStyle(2, covered ? 0x51ff91 : 0xff8080).strokeCircle(target.position.x, target.position.y, 7);
+    }
+    const cast = controller.cast;
+    if (cast && !areas.some(area => area.id === cast.id)) {
+      const spec = skills[cast.id];
+      const phase = cast.time < spec.timing[0] ? "前摇" : controller.recovery ? "后摇" : "已释放";
+      rows.push(spec.name + " · " + phase);
+    }
+    const boost = combat.run.stats.remaining("boost");
+    if (boost > 0) {
+      const { haste, normal } = skills.boost.add;
+      rows.push(`超载 ${boost.toFixed(1)} s · 无独立判定`,
+        `攻速 +${haste * 100}% · 普攻伤害 +${normal * 100}%`);
+    }
+    const range = rows.join("\n");
+    // 靠近右侧时将面板移到另一侧，避免遮住角色与剑气。
+    if (position.x > 830 && this.text.originX !== 0) this.text.setOrigin(0, 0).setX(70);
+    else if (position.x < 450 && this.text.originX !== 1) this.text.setOrigin(1, 0).setX(1210);
     if (time >= this.nextReadout || this.lastRange !== range) {
       this.lastRange = range;
       const hp = target.health;
@@ -76,9 +110,9 @@ export class DebugPanel {
         `状态  ${state.toUpperCase()}`,
         `连段  ${comboIndex}  ·  ${attack?.displayName ?? "—"}`,
         range,
-        `攻击时间  ${attack ? elapsed.toFixed(2) : "0.00"} s`,
+        cast ? `施法时间  ${cast.time.toFixed(2)} s` : `攻击时间  ${attack ? elapsed.toFixed(2) : "0.00"} s`,
         `缓存  ${bufferRemaining ? bufferRemaining.toFixed(2) + " s" : "空"}`,
-        `闪避取消  ${combat.canCancel ? "可用" : "锁定"}`,
+        `闪避取消  ${(combat.canCancel || controller.recovery) ? "可用" : "锁定"}`,
         `闪避时间  ${combat.dodgeDirection ? elapsed.toFixed(2) : "0.00"} s`,
         `无敌  ${combat.isInvulnerable ? "是" : "否"}`,
         `木桩  ${hp.current} / ${hp.max}`,

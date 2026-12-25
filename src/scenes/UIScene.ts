@@ -26,8 +26,21 @@ export class UIScene extends Phaser.Scene {
     keyboard.addKey("R").on("down", () => {
       gameplay.resetTargets();
     });
-    keyboard.addKey("F3").on("down", () => this.debug.toggle());
-    keyboard.addKey("F2").on("down", () => this.debug.toggle());
+    let paused = false;
+    const pauseNote = this.add.text(640, 73, "调试暂停   ·   Esc 继续", {
+      fontFamily: "Microsoft YaHei", fontSize: "16px", color: "#ffda85", backgroundColor: "#101927",
+      padding: { x: 12, y: 6 },
+    }).setOrigin(0.5).setVisible(false);
+    const syncPause = () => {
+      hud.showPaused(paused && !this.debug.visible);
+      pauseNote.setVisible(paused && this.debug.visible);
+    };
+    const toggleDebug = () => {
+      this.debug.toggle();
+      syncPause();
+    };
+    keyboard.addKey("F3").on("down", toggleDebug);
+    keyboard.addKey("F2").on("down", toggleDebug);
     const returnToMenu = () => {
       gameplay.scene.stop();
       this.scene.start(sceneKeys.menu);
@@ -35,7 +48,7 @@ export class UIScene extends Phaser.Scene {
     keyboard.addKey("M").on("down", returnToMenu);
     button(this, 1154, 64, 140, "返回菜单 · M", returnToMenu);
     const offHealth = gameplay.gameEvents.on("player:health", (health) => hud.showHealth(health));
-    const offPause = gameplay.gameEvents.on("pause:changed", (paused) => hud.showPaused(paused));
+    const offPause = gameplay.gameEvents.on("pause:changed", (value) => { paused = value; syncPause(); });
     // UI 场景可能先于玩法场景更新，等本帧战斗结算后再绘制判定。
     this.game.events.on(Phaser.Core.Events.POST_STEP, this.updateDebug, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

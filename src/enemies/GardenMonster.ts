@@ -1,3 +1,5 @@
+import { EnemyRecoil } from "./EnemyRecoil";
+import { combatConfig } from "../config/combat";
 import Phaser from "phaser";
 import type { CombatTarget } from "../combat/CombatTypes";
 import { gardenLungeReach, gardenLungeSpeed, gardenMonsters, type GardenMonsterKind } from "../config/skyGarden";
@@ -11,6 +13,7 @@ type Mode = "hunt" | "warning" | "lunge" | "recover";
 
 export class GardenMonster implements CombatTarget {
   readonly collider: Phaser.GameObjects.Zone;
+  private readonly recoil: EnemyRecoil;
   private readonly body: Phaser.Physics.Arcade.Body;
   private readonly hp: Health;
   private readonly spec: typeof gardenMonsters[GardenMonsterKind];
@@ -46,6 +49,7 @@ export class GardenMonster implements CombatTarget {
     scene.physics.add.existing(this.collider);
     this.body = this.collider.body as Phaser.Physics.Arcade.Body;
     this.body.setCollideWorldBounds(true);
+    this.recoil = new EnemyRecoil(this.body);
     this.shadow = scene.add.ellipse(at.x, at.y, this.spec.width * 0.8, 16, 0x285472, 0.29);
     this.sprite = scene.add.image(at.x, at.y, textures.gardenMonsters, this.spec.frame)
       .setDepth(1).setOrigin(0.5, 1).setDisplaySize(this.spec.width, this.spec.height);
@@ -68,8 +72,20 @@ export class GardenMonster implements CombatTarget {
     return result;
   }
 
+  knockback(origin: Point, distance: number, stun = combatConfig.enemyHit.skill.stun) {
+    this.recoil.start(origin, distance, stun, this.direction);
+    if (stun <= 0) return;
+    this.mode = "hunt";
+    this.marks.clear();
+  }
+
   update(time: number, player: Point, map: SkyGardenMap, neighbors: readonly GardenMonster[], hit: (damage: number) => void): void {
     this.time = time;
+    if (this.recoil.stunned) {
+      this.draw(time);
+      return;
+    }
+    this.recoil.beforeAI();
     const here = this.position;
     this.marks.clear();
     if (this.mode === "hunt") {
@@ -120,10 +136,12 @@ export class GardenMonster implements CombatTarget {
       if (time >= this.next || this.body.blocked.none === false) this.recover(time);
     }
     if (this.mode === "recover" && time >= this.next) this.mode = "hunt";
+    this.recoil.afterAI();
     this.draw(time);
   }
 
   destroy(): void {
+    this.recoil.stop();
     this.collider.destroy();
     this.shadow.destroy();
     this.sprite.destroy();

@@ -1,3 +1,6 @@
+import { PlayerImpact } from "./PlayerImpact";
+import { SkillEffects } from "./SkillEffects";
+import { skillPose } from "../player/SkillPose";
 import { TipTrail } from "./SwordTrail";
 import type Phaser from "phaser";
 import { combatConfig } from "../config/combat";
@@ -10,6 +13,8 @@ import type { CombatController } from "./CombatController";
 const colors = [0x69edff, 0x9e9aff, 0xffbf62];
 
 export class CombatFeedback {
+  readonly playerImpact: PlayerImpact;
+  private readonly effects: SkillEffects;
   private readonly tipTrail = new TipTrail();
   private readonly trail: Phaser.GameObjects.Graphics;
   private readonly impact: Phaser.GameObjects.Graphics;
@@ -18,6 +23,8 @@ export class CombatFeedback {
   private heavy = false;
 
   constructor(scene: Phaser.Scene) {
+    this.effects = new SkillEffects(scene);
+    this.playerImpact = new PlayerImpact(scene);
     this.trail = scene.add.graphics().setDepth(4);
     this.impact = scene.add.graphics().setDepth(5);
     this.damage = scene.add.text(0, 0, "", {
@@ -34,7 +41,18 @@ export class CombatFeedback {
       .setColor(heavy ? "#ffce78" : "#d6fbff").setScale(heavy ? 1.3 : 1).setAlpha(1);
   }
 
+  cancelSwing(): void {
+    this.tipTrail.reset();
+    this.trail.clear();
+    this.effects.clearTrails();
+  }
+
   reset(): void {
+    this.cancelSwing();
+    this.clearImpact();
+  }
+
+  private clearImpact(): void {
     this.impact.clear();
     this.damage.setText("");
   }
@@ -45,7 +63,7 @@ export class CombatFeedback {
     const t = this.hitTime / 0.55;
     this.damage.setY(this.impact.y - 18 - 58 * t).setAlpha(Math.min(1, 2 - 2 * t));
     const g = this.impact.clear();
-    if (t >= 1) return this.reset();
+    if (t >= 1) return this.clearImpact();
     if (t > 0.55) return;
     const color = this.heavy ? colors[2] : colors[0];
     const r = (this.heavy ? 85 : 48) * Math.sqrt(t * 2);
@@ -64,12 +82,20 @@ export class CombatFeedback {
     const { attack, elapsed, facing, comboIndex } = combat;
     const pose = attack && attackPose(comboIndex, elapsed, attack.activeStart, attack.activeEnd, attack.totalDuration, facing);
     const dodgeProgress = combat.dodgeDirection ? elapsed / combatConfig.dodgeDuration : undefined;
-    player.syncVisual(facing, pose, dodgeProgress);
+    const age = this.effects.advance(dt, combat);
+    const motion = skillPose(combat.skills.cast, combat.skills.lastAim, age);
+    const blade = motion?.blade ?? facing;
+    player.syncVisual(blade, motion?.pose ?? pose, dodgeProgress);
+    if ((comboIndex === 1 && pose?.column === 1) || (motion?.pose.dash && motion.pose.column === 1)) {
+      player.alignThrust(blade);
+    }
     weapon.sprite.setVisible(dodgeProgress === undefined);
-    weapon.update(player.position, facing, player.weaponGrip, pose);
+    weapon.update(player.position, blade, player.weaponGrip, pose);
+    this.effects.render(dt, combat, player, weapon);
     const g = this.trail.clear();
     player.sprite.setAlpha(combat.isInvulnerable ? 0.81 + 0.12 * Math.cos(elapsed * 60)
       : 1);
+    this.playerImpact.update(dt, player, weapon, combat);
     if (!attack) return this.tipTrail.reset();
 
     const progress = Math.min(1, Math.max(0, (elapsed - attack.activeStart) / (attack.activeEnd - attack.activeStart)));

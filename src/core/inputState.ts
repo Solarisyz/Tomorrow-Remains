@@ -11,6 +11,11 @@ export function movementFacing(move: Point, previous: Point): Point {
   return move.x !== 0 || move.y !== 0 ? move : previous;
 }
 
+// 锁定真实世界方向。八向取整只用于人物动画。
+export function actionFacing(origin: Point, point: Point | null, fallback: Point): Point {
+  return point ? normalize(point.x - origin.x, point.y - origin.y, fallback) : fallback;
+}
+
 export class ActionButtons {
   private readonly held = new Map<GameplayAction, Set<string>>();
   private readonly pressed = new Set<GameplayAction>();

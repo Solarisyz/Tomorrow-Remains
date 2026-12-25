@@ -1,3 +1,4 @@
+import { frameDirection } from "../player/Facing";
 import type Phaser from "phaser";
 import type { Point } from "../core/contracts";
 
@@ -44,13 +45,15 @@ export class TipTrail {
   }
 
   render(g: Pen, tip: Point, facing: Point, stage: number, wind: number, swing: number, recovery: number): void {
-    const depth = stage > 1 && facing.x === 0 ? 1.8 : 4;
+    const frame = frameDirection(facing);
+    const vertical = frame === 2 || frame === 6;
+    const depth = stage > 1 && vertical ? 1.8 : 4;
     if (g.depth !== depth) g.setDepth(depth);
     if (stage === 1) {
       this.reset();
       thrustTrail(g, tip, facing, wind, swing, recovery);
     } else {
-      this.draw(g, tip, stage, swing, recovery, facing.x !== 0);
+      this.draw(g, tip, stage, swing, recovery, !vertical);
     }
   }
 

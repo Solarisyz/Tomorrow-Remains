@@ -12,11 +12,11 @@ export class TrainingHud {
   constructor(private readonly scene: Phaser.Scene) {
     const title = this.label(56, 6, "Tomorrow Remains", 24, "#f2eee6").setFontStyle("bold");
     this.label(title.x + title.width + 16, 12, "训练场", 15, "#9fadc2");
-    this.label(1224, 12, `WASD / 方向键 移动转向    ·    左键 向前攻击    ·    Esc 暂停    ·    ${restartKey} 重开    ·    F3 调试`,
+    this.label(1224, 12, `WASD / 方向键 移动转向    ·    左键 朝鼠标攻击    ·    Esc 暂停    ·    ${restartKey} 重开    ·    F3 调试`,
       15, "#e7edf5").setOrigin(1, 0);
 
     const graphics = scene.add.graphics();
-    graphics.lineStyle(1, 0x37465d).strokeLineShape(new Phaser.Geom.Line(56, 622, 1224, 622));
+    graphics.lineStyle(1, 0x37465d).strokeLineShape(new Phaser.Geom.Line(56, 633, 1224, 633));
     graphics.fillStyle(0x1b2638).fillRoundedRect(56, 660, 244, 10, 4);
     this.healthFill = scene.add.rectangle(57, 665, 242, 6, 0x7dd8bf).setOrigin(0, 0.5);
     this.label(56, 638, "生命", 14, "#a8b6c9");

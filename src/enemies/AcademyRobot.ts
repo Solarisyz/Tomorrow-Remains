@@ -1,3 +1,5 @@
+import { EnemyRecoil } from "./EnemyRecoil";
+import { combatConfig } from "../config/combat";
 import Phaser from "phaser";
 import type { AcademyEnemyConfig } from "../config/academy";
 import type { Damageable, DamageRequest, DamageResult, Point } from "../core/contracts";
@@ -11,6 +13,7 @@ type Action = "approach" | "charge" | "recover";
 
 export class AcademyRobot implements Damageable {
   readonly collider: Phaser.GameObjects.Zone;
+  private readonly recoil: EnemyRecoil;
   private readonly body: Phaser.Physics.Arcade.Body;
   private readonly healthPool: Health;
   private readonly shadow: Phaser.GameObjects.Ellipse;
@@ -31,6 +34,7 @@ export class AcademyRobot implements Damageable {
     scene.physics.add.existing(this.collider);
     this.body = this.collider.body as Phaser.Physics.Arcade.Body;
     this.body.setCollideWorldBounds(true);
+    this.recoil = new EnemyRecoil(this.body);
     const key = `academy-${config.kind}`;
     if (!scene.textures.exists(key)) bakeRobot(scene, key, config.kind === "scout");
     this.shadow = scene.add.ellipse(x, y + 8, 48, 16, 0x152a51, 0.26);
@@ -49,6 +53,13 @@ export class AcademyRobot implements Damageable {
     return this.healthPool.state;
   }
 
+  knockback(origin: Point, distance: number, stun = combatConfig.enemyHit.skill.stun) {
+    this.recoil.start(origin, distance, stun, this.direction);
+    if (stun <= 0) return;
+    this.action = "approach";
+    this.warning.clear();
+  }
+
   update(now: number, player: Point): number {
     const { x, y } = this.position;
     const dx = player.x - x;
@@ -60,6 +71,14 @@ export class AcademyRobot implements Damageable {
     this.bar.setPosition(x, y - 44 + bob);
     this.fill.setPosition(x - 20, y - 44 + bob);
 
+    if (this.recoil.stunned) return 0;
+    this.recoil.beforeAI();
+    const damage = this.updateAction(now, dx, dy, distance);
+    this.recoil.afterAI();
+    return damage;
+  }
+
+  private updateAction(now: number, dx: number, dy: number, distance: number): number {
     if (this.action === "recover" && now >= this.deadline) this.action = "approach";
     if (this.action === "approach") {
       this.direction = normalize(dx, dy, this.direction);
@@ -97,6 +116,7 @@ export class AcademyRobot implements Damageable {
     this.scene.tweens.killTweensOf(this.sprite);
     this.sprite.setAlpha(1).setTintFill(0xffffff);
     if (result.defeated) {
+      this.recoil.stop();
       this.body.enable = false;
       this.warning.destroy();
       this.shadow.destroy();

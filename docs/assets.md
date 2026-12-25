@@ -40,6 +40,10 @@
 
 [正背面攻击图](../src/assets/characters/e/vertical-attack.png) 使用资源键 `character-e-vertical-attack`，由 OpenAI 内置图像生成工具参考上述攻击图生成。1774 × 887 透明 PNG，第一行面向下，第二行面向上。每行六个姿势，握点与裁切见 [AttackPose.ts](../src/player/AttackPose.ts)。沿用原参考包的占位状态，投递前核对许可和署名。
 
+[瞬影突进图](../src/assets/characters/e/dash.png) 使用资源键 `character-e-dash`，来自用户上传的 `1.png`，435 × 248 透明 PNG。两帧分别为双手收剑和送剑，左向镜像，裁切与手心坐标见 [PlaceholderPlayer.ts](../src/player/PlaceholderPlayer.ts)。原作者与投递许可待核对，暂作占位。其余方向、回旋斩和超载起手复用角色 E 攻击图。
+
+[受击图](../src/assets/characters/e/hurt.png) 使用资源键 `character-e-hurt`，由 OpenAI 内置图像工具参考用户提供的 `pose_02.png` 生成。971 × 1619 透明 PNG，五行分别为正面、右前、右侧、右后、背面，三列为受击、后仰与屈膝恢复。镜像、支点与手心坐标见 [HitReaction.ts](../src/player/HitReaction.ts)。参考图作者、许可与署名待确认，投递前按占位素材核对。
+
 ## 通用长剑
 
 [科技长剑](../src/assets/weapons/arc-sword.png) 由 OpenAI 内置图像生成工具原创绘制，使用银白刃面、青色能量槽和黑色握柄。108 × 40 RGBA PNG，剑尖朝 +X，沿用资源键 `training-sword`。通用挂点以握柄中心为原点，尺寸与旋转见 [WeaponMount.ts](../src/weapons/WeaponMount.ts)。投递前核对生成素材许可。
@@ -86,8 +90,8 @@
 
 | 文件 | 规格和用途 |
 |---|---|
-| [背景 01](../art/reference/background/01-opening.png) | 1672 × 941 RGB PNG，开场白 |
-| [背景 02](../art/reference/background/02-city-academy.png) | 1672 × 941 RGB PNG，晴海市与星见学园全景，兼作任务界面背景 |
+| [背景 01](../art/reference/background/chapter-01-opening.png) | 1672 × 941 RGB PNG，开场白 |
+| [背景 02](../art/reference/background/chapter-02-city-academy.png) | 1672 × 941 RGB PNG，晴海市与星见学园全景，兼作任务界面背景 |
 | [背景 03](../art/reference/background/03-clubroom.png) | 1672 × 941 RGB PNG，特活部活动室 |
 | [角色 01](../art/reference/character%20portrait/cp01.png) | 1122 × 1402 RGBA PNG，朝雾凛立绘 |
 | [角色 05 原图](../art/reference/character%20portrait/cp05.png) | 1122 × 1402 RGBA PNG，七濑真帆立绘参考 |

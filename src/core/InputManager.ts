@@ -18,7 +18,7 @@ export class InputManager {
   private readonly keys: Phaser.Input.Keyboard.Key[];
   private readonly cameraPoint = new Phaser.Math.Vector2();
   private readonly arrows?: Phaser.Input.Keyboard.Key[];
-  private hasPointer = false;
+  private actionPoints: NonNullable<InputSnapshot["actionPoints"]> = {};
   private aim: Point = initialFacing;
 
   constructor(private readonly scene: Phaser.Scene, training = false) {
@@ -40,12 +40,15 @@ export class InputManager {
     for (const [keyName, action] of Object.entries(bindings)) {
       if (training && action === "skill3") continue;
       const key = keyboard.addKey(keyName);
-      key.on("down", () => this.actions.set(action, true, keyName));
+      key.on("down", () => {
+        if (action === "attack") this.actionPoints.attack = null;
+        if (action === "skill1" || action === "skill2") this.actionPoints[action] = this.pointerPosition();
+        this.actions.set(action, true, keyName);
+      });
       key.on("up", () => this.actions.set(action, false, keyName));
       this.keys.push(key);
     }
 
-    scene.input.on(Phaser.Input.Events.POINTER_MOVE, this.trackPointer, this);
     scene.input.on(Phaser.Input.Events.POINTER_DOWN, this.pointerDown, this);
     scene.input.on(Phaser.Input.Events.POINTER_UP, this.pointerUp, this);
     scene.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.pointerUp, this);
@@ -63,36 +66,35 @@ export class InputManager {
     return move;
   }
 
+  private pointerPosition(pointer = this.scene.input.activePointer): Point | null {
+    if (!this.scene.input.manager.isOver || !pointer.event) return null;
+    pointer.positionToCamera(this.scene.cameras.main, this.cameraPoint);
+    return { x: this.cameraPoint.x, y: this.cameraPoint.y };
+  }
+
   sample(_origin?: Point): InputSnapshot {
     const move = this.readMovement();
-    let pointerWorld: Point | null = null;
-    if (this.hasPointer) {
-      this.scene.input.activePointer.positionToCamera(this.scene.cameras.main, this.cameraPoint);
-      pointerWorld = { x: this.cameraPoint.x, y: this.cameraPoint.y };
-    }
-    return { move, pointerWorld, aim: this.aim, buttons: this.actions.sample() };
+    const actionPoints = this.actionPoints;
+    this.actionPoints = {};
+    return { move, actionPoints, pointerWorld: this.pointerPosition(), aim: this.aim, buttons: this.actions.sample() };
   }
 
   reset(): void {
     for (const key of this.keys) key.reset();
+    this.actionPoints = {};
     this.actions.reset();
   }
 
   destroy(): void {
     for (const key of this.keys) key.off("down", this.readMovement, this);
-    this.scene.input.off(Phaser.Input.Events.POINTER_MOVE, this.trackPointer, this);
     this.scene.input.off(Phaser.Input.Events.POINTER_DOWN, this.pointerDown, this);
     this.scene.input.off(Phaser.Input.Events.POINTER_UP, this.pointerUp, this);
     this.scene.input.off(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.pointerUp, this);
     this.scene.game.events.off(Phaser.Core.Events.BLUR, this.reset, this);
   }
 
-  private trackPointer(): void {
-    this.hasPointer = true;
-  }
-
   private pointerDown(pointer: Phaser.Input.Pointer): void {
-    this.trackPointer();
+    if (pointer.button === 0) this.actionPoints.attack = this.pointerPosition(pointer);
     const action = mouseActions[pointer.button];
     if (action) this.actions.set(action, true);
   }
