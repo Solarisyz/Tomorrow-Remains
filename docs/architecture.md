@@ -103,7 +103,7 @@
 
 ## 悬浮教学楼
 
-空中庭院最后一个出口将当前生命值交给 [FloatingSchoolScene.ts](../src/scenes/FloatingSchoolScene.ts)。休息站选项确认后，用 `schoolArrival` 章节片段启动 `StoryScene`。片段使用已加载的教学楼入口背景，结束时把生命值和断裂走廊入口交还探索场景。
+空中庭院最后一个出口将当前生命值交给 [FloatingSchoolScene.ts](../src/scenes/FloatingSchoolScene.ts)。主菜单也可直接启动教学楼入口，使用默认满生命值。休息站选项确认后，用 `schoolArrival` 章节片段启动 `StoryScene`。片段使用已加载的教学楼入口背景，结束时把生命值和断裂走廊入口交还探索场景。
 
 [floatingSchool.ts](../src/config/floatingSchool.ts) 定义单屏图片、地面边界、静态障碍、交互点和异种编组。[FloatingSchoolMap.ts](../src/levels/FloatingSchoolMap.ts) 按设计画布像素配置 Arcade 边界与碰撞。[SchoolTerrain.ts](../src/levels/SchoolTerrain.ts) 从同一组碰撞矩形生成可绕行的拐点，供寻路、视线及攻程截停使用。
 
