@@ -130,6 +130,24 @@
 
 > Use the three supplied images as exact design and pose references for the same Prism Guard. Image 1 front, image 2 left-facing side, image 3 back. Produce one horizontal three-panel sprite atlas on genuinely transparent alpha, no panels/lines/text, measured uniform full figure height and consistent baseline, generous gutters with each full figure contained in its own third. Left third front, centre third exact profile facing left, right third back. Reproduce faithfully the angular pearl white floating plates, three-part broken halo, amber faceted chest core, vertically held paired oval crystal shields and pointed leg plates. Keep the strong amber backlighting in the spaces between pieces, and preserve the clean anime linework and restrained shading. Clear every background and ground shadow and retain transparent space in the gaps between pieces. No base, shader halo, border, gray field, checkerboard pattern, contact shadow, props, labels or characters besides the three views of this exact guard.
 
+## 第一章 Boss 巡空鳐
+
+三张 PNG 由 OpenAI 内置 ImageGen 根据[巡空鳐设定与出场](design/晴空彼侧_世界观设计.md#75-巡空鳐sky-ray)生成，供造型与出场构图评审。A 版人物外观参考项目内的[朝雾凛立绘预览](../art/reference/character%20portrait/A-preview.png)。[生成提示](../art/reference/monsters/m5/Prompts.md)
+
+| 文件 | 设计重点 |
+| --- | --- |
+| [A · 动画赛璐璐](../art/reference/monsters/m5/sky-ray-a-anime.png) | 选定为 Boss 登场动画的重要参考，以凛的背影交代展翼尺度 |
+| [B · 写实晶体](../art/reference/monsters/m5/sky-ray-b-crystal.png) | 厚晶翼的切面、透明体腔与折射 |
+| [C · 矿物水彩](../art/reference/monsters/m5/sky-ray-c-watercolor.png) | 层叠半透明鳍片、腹部墨蓝海流与金色尾须 |
+| [正面](../art/reference/monsters/m5/sky-ray-front.png) | 沿用 A 版正面设定图。平视展翼，明确卷曲头鳍、眼位和七束金色尾须的挂点 |
+| [侧面](../art/reference/monsters/m5/sky-ray-side.png) | 左侧平视，明确躯干厚度、上扬晶翼的侧影及腹部尾须的遮挡 |
+| [背面](../art/reference/monsters/m5/sky-ray-back.png) | 背向平视，明确脊背隆起、晶翼后缘与尾须根部 |
+| [左侧面备选图](../art/reference/monsters/m5/sky-ray-side-majestic.png) | OpenAI 内置 ImageGen 参考原左侧面与 A 版正面绘制。放大主体，以厚实的翼根和冷色边光加强体量 |
+| [左侧面备选图 · 配色修订](../art/reference/monsters/m5/sky-ray-side-majestic-v2.png) | 沿用较近构图，以珠白晶翼、青蓝海流、浅金尾须和蓝灰背景统一三视图色系 |
+| [背面 · 结构修订](../art/reference/monsters/m5/sky-ray-back-v2.png) | 以纵向晶脊和左右分流的青色水纹建立背面识别特征 |
+
+三视图均为独立 PNG。侧面和背面使用 OpenAI 内置 ImageGen，以已确认的 A 版正面设定图作为外形与画风参考。
+
 ## 第一章序幕
 
 原始素材由用户随仓库工作区提供。Vite 打包运行时素材，Phaser 在启动时预载。作者、可发布许可和署名要求待核实，投递前按占位素材处理。
