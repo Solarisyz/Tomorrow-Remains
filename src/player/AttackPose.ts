@@ -1,7 +1,13 @@
+import { frameDirection } from "./Facing";
 import type { Point } from "../core/contracts";
 
 export interface AttackPose {
   column: number;
+  /** 技能显示方向独立于控制器的锁定朝向。 */
+  direction?: number;
+  dash?: boolean;
+  /** 动作重心的屏幕偏移，单位为世界像素，不移动碰撞体。 */
+  shift?: Point;
   forward: number;
   lift: number;
   /** 侧向和斜下方向相对水平线的上扬角，单位为弧度。 */
@@ -21,13 +27,15 @@ export function attackPose(
   stage: number, elapsed: number, start: number, end: number, total: number, facing?: Point,
 ): AttackPose | undefined {
   if (!stage || elapsed >= total) return;
-  const lateral = facing && facing.x !== 0 && facing.y >= 0;
+  const frame = facing ? frameDirection(facing) : -1;
+  const diagonalDown = frame === 1 || frame === 3;
+  const lateral = diagonalDown || frame === 0 || frame === 4;
   const wind = Math.min(1, elapsed / (start || 1));
   const swing = Math.min(1, Math.max(0, (elapsed - start) / (end - start)));
   const recovery = Math.max(0, (elapsed - end) / (total - end || 1));
   // 整个可接段窗口都保留上挑收势，避免慢输入时插入待机帧。
   if (lateral && stage === 2 && swing === 1) return raised;
-  if (recovery >= 0.8 && !(lateral && facing.y > 0 && stage === 3)) return;
+  if (recovery >= 0.8 && !(diagonalDown && stage === 3)) return;
 
   const ease = smooth(swing);
   const settle = Math.max(0, 1 - recovery / 0.8);
@@ -46,7 +54,7 @@ export function attackPose(
     forward = (3 + 6 * ease) * settle;
     lift = 9 * Math.sin(Math.PI * (swing * 0.55 + recovery * 0.56));
     if (lateral) {
-      const initial = -Math.atan2(facing.y, Math.abs(facing.x));
+      const initial = diagonalDown ? -Math.PI / 4 : 0;
       elevation = initial + (raised.elevation - initial) * ease;
       forward = 3 + (raised.forward - 3) * ease;
       lift = 9 * Math.sin(Math.PI * swing) ** 2;

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { inAttack } from "../../src/combat/AttackResolver";
 import { longswordAttacks, validateAttacks } from "../../src/weapons/longswordAttacks";
+import { DamageResolver } from "../../src/combat/DamageResolver";
 import { CombatController } from "../../src/combat/CombatController";
 import { ActionButtons } from "../../src/core/inputState";
 import { Health } from "../../src/core/Health";
@@ -41,7 +42,7 @@ it("拒绝无效动作数据", () => {
 });
 
 function setup() {
-  const combat = new CombatController();
+  const combat = new CombatController(undefined, undefined, new DamageResolver(() => .99));
   const buttons = new ActionButtons();
   const pool = new Health(1000);
   const target = { id: "dummy", position: { x: 100, y: 0 },
@@ -61,9 +62,9 @@ it("T03/04/10/19 突刺锁向，长按只命中一次，收招回到待机", () 
   step(0.119, true);
   expect(target.health.current).toBe(1000);
   step(0.001, true, false, { x: -1, y: 0 });
-  expect(target.health.current).toBe(900);
+  expect(target.health.current).toBe(976);
   for (let i = 0; i < 80; i++) step(0.01, true);
-  expect(target.health.current).toBe(900);
+  expect(target.health.current).toBe(976);
   expect(combat.state).toBe("idle");
 });
 
@@ -76,7 +77,7 @@ it("T20 生效窗口结束后进入范围不命中", () => {
   expect(target.health.current).toBe(1000);
 });
 
-it.each([[90, 595], [91, 900]])("T05/08/09 目标在前方 %i 时按各段范围结算，无第四段", (distance, remaining) => {
+it.each([[90, 903], [91, 976]])("T05/08/09 目标在前方 %i 时按各段范围结算，无第四段", (distance, remaining) => {
   const { combat, step, target } = setup();
   target.position.x = distance;
   step(0.12);
@@ -172,7 +173,7 @@ it("调试范围与生效区间同步，闪避清空范围，结束恢复首段�
   expect(combat.attackPhase).toBe("startup");
   step(first.activeStart);
   expect(combat.attackPhase).toBe("active");
-  expect(target.health.current).toBe(900);
+  expect(target.health.current).toBe(976);
   step(first.activeEnd - first.activeStart);
   expect(combat.attackPhase).toBe("recovery");
   step(0.01, false, true);

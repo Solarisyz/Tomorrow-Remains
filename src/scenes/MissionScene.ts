@@ -56,7 +56,7 @@ export class MissionScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     const camera = this.cameras.main;
-    camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(destination));
+    camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(destination, { stage: 0 }));
     camera.fade(280, 10, 21, 40, true);
   }
 }

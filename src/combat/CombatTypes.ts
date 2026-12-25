@@ -21,4 +21,5 @@ export type AttackData = {
 
 export interface CombatTarget extends Damageable {
   readonly position: Point;
+  knockback?(origin: Point, distance: number, stunSeconds?: number): void;
 }

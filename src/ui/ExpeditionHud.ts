@@ -91,12 +91,37 @@ export class ExpeditionHud {
     ]);
   }
 
-  showPause(resume: () => void, restart: () => void, menu: () => void): void {
-    const panel = this.dialog("调查暂停", "Esc 继续   ·   T 从入口重开   ·   M 返回主菜单", 244);
+  showPause(resume: () => void, restart: () => void, menu: () => void, stats?: () => void): void {
+    const restartLabel = stats ? "重新出勤" : "从入口重开";
+    const panel = this.dialog("调查暂停", "Esc 继续   ·   T " + restartLabel + "   ·   M 返回主菜单", 244);
     panel.add([
-      this.fixedButton(473, 152, "继续调查", resume, true),
-      this.fixedButton(640, 152, "从入口重开", restart),
+      ...(stats ? [
+        this.fixedButton(418, 132, "继续调查", resume, true),
+        this.fixedButton(566, 132, "角色属性", stats),
+        this.fixedButton(714, 132, restartLabel, restart),
+        this.fixedButton(862, 132, "返回主菜单", menu),
+      ] : [
+        this.fixedButton(473, 152, "继续调查", resume, true),
+        this.fixedButton(640, 152, restartLabel, restart),
+        this.fixedButton(807, 152, "返回主菜单", menu),
+      ]),
+    ]);
+  }
+
+  showGardenResult(success: boolean, restart: () => void, menu: () => void, next: () => void): void {
+    const panel = this.dialog(
+      success ? "空中庭院调查完成" : "返航锚已启动",
+      success ? "观测数据已上传。前方通往错位的教学楼。"
+        : "生命体征濒危，凛已撤离界隙。可重新从庭院入口出勤。",
+      244,
+    );
+    panel.add(success ? [
+      this.fixedButton(473, 152, "前往教学楼", next, true),
+      this.fixedButton(640, 152, "重新出勤", restart),
       this.fixedButton(807, 152, "返回主菜单", menu),
+    ] : [
+      this.fixedButton(547, 158, "重新出勤", restart),
+      this.fixedButton(733, 158, "返回主菜单", menu, true),
     ]);
   }
 

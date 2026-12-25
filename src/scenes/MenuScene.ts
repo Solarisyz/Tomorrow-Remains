@@ -33,6 +33,8 @@ export class MenuScene extends Phaser.Scene {
     button(this, 370, 484, 128, "进入训练", () => this.scene.start(sceneKeys.game));
 
     button(this, 127, 601, 164, "播放第一章序幕", () => this.scene.start(sceneKeys.story, {}));
-    button(this, 337, 601, 232, "直达教学楼休息站", () => this.scene.start(sceneKeys.floatingSchool, { stage: "entrance" }));
+    button(this, 327, 601, 212, "日曜广场 · 试炼", () => this.scene.start(sceneKeys.academy, {}));
+    button(this, 239, 655, 388, "直达教学楼休息站", () =>
+      this.scene.start(sceneKeys.floatingSchool, { stage: "entrance" }));
   }
 }

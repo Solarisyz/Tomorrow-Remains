@@ -4,7 +4,10 @@ import type { Point } from "../core/contracts";
 import { attackContact, attackPathPoint, type GardenAttackPath } from "../levels/gardenAttackPath";
 import type { GardenBattlefield } from "../levels/GardenBattlefield";
 
+export type GardenHit = (damage: number, sourceId: string, source: Point) => void;
+
 type Volley = {
+  sourceId: string;
   started: number;
   distance: number;
   paths: GardenAttackPath[];
@@ -19,11 +22,11 @@ export class GardenSporeVolleys {
     this.marks = scene.add.graphics().setDepth(4);
   }
 
-  fire(paths: readonly GardenAttackPath[], started: number): void {
-    this.volleys.push({ started, distance: 0, paths: paths.filter(path => path.length > 0), connected: false });
+  fire(paths: readonly GardenAttackPath[], started: number, sourceId: string): void {
+    this.volleys.push({ sourceId, started, distance: 0, paths: paths.filter(path => path.length > 0), connected: false });
   }
 
-  update(time: number, player: Point, map: GardenBattlefield, hit: (damage: number) => void): void {
+  update(time: number, player: Point, map: GardenBattlefield, hit: GardenHit): void {
     this.marks.clear();
     const { speed, hitRadius, radius } = gardenSpores;
     const { color, damage } = gardenMonsters.b;
@@ -35,7 +38,7 @@ export class GardenSporeVolleys {
         if (contact && map.lineClear(contact, player)) {
           if (!volley.connected) {
             volley.connected = true;
-            hit(damage);
+            hit(damage, volley.sourceId, contact);
           }
           return false;
         }

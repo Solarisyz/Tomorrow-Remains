@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { CombatTarget } from "../combat/CombatTypes";
+import { combatConfig } from "../config/combat";
 import {
   gardenIdle, gardenLunges, gardenMonsterAction, gardenMonsterBodySize, gardenMonsters, gardenMonsterTactics, gardenSpores, prismGuard,
   type GardenMonsterKind,
@@ -10,10 +11,11 @@ import { Health } from "../core/Health";
 import { normalize } from "../core/inputState";
 import { attackContact, attackPathPoint, type GardenAttackPath } from "../levels/gardenAttackPath";
 import type { GardenBattlefield } from "../levels/GardenBattlefield";
+import { EnemyRecoil } from "./EnemyRecoil";
 import { gardenAttackFacing, gardenFacingVector, gardenMovementFacing, type GardenFacing } from "./gardenFacing";
 import { GardenIdleMotion } from "./GardenIdleMotion";
 import { gardenCrowd, gardenRetreat, gardenSteer, moveAlong, turnDirection } from "./gardenMonsterSteering";
-import type { GardenSporeVolleys } from "./GardenSporeVolleys";
+import type { GardenHit, GardenSporeVolleys } from "./GardenSporeVolleys";
 import { prismShieldCovers, prismSlamContact } from "./prismShield";
 
 type LungeAttack = { type: "lunge"; path: GardenAttackPath; speed: number; radius: number };
@@ -31,6 +33,7 @@ type Action =
 
 export class GardenMonster implements CombatTarget {
   readonly collider: Phaser.GameObjects.Zone;
+  private readonly recoil: EnemyRecoil;
   private readonly body: Phaser.Physics.Arcade.Body;
   private readonly hp: Health;
   private readonly spec: typeof gardenMonsters[GardenMonsterKind];
@@ -69,6 +72,8 @@ export class GardenMonster implements CombatTarget {
     scene.physics.add.existing(this.collider);
     this.body = this.collider.body as Phaser.Physics.Arcade.Body;
     this.body.setCollideWorldBounds(true);
+    this.recoil = new EnemyRecoil(this.body);
+    this.collider.once(Phaser.GameObjects.Events.DESTROY, () => this.recoil.stop());
     this.lastPosition = at;
     this.shadow = scene.add.ellipse(at.x, at.y, this.art.shadowWidth, 16, 0x285472, 0.29);
     this.sprite = scene.add.image(at.x, at.y, this.art.key, "front").setDepth(1);
@@ -86,13 +91,16 @@ export class GardenMonster implements CombatTarget {
   get defeated(): boolean { return this.action.phase === "dead"; }
   get lastWindup(): number { return this.lastWindupAt; }
   private get shieldRaised(): boolean {
-    return this.kind === "p" && (this.action.phase === "hunt" || this.action.phase === "windup");
+    return this.kind === "p" && !this.recoil.stunned
+      && (this.action.phase === "hunt" || this.action.phase === "windup");
+  }
+
+  private shieldCovers(source: Point): boolean {
+    return this.shieldRaised && prismShieldCovers(this.position, gardenFacingVector[this.facing], source);
   }
 
   takeDamage(request: DamageRequest): DamageResult {
-    if (this.shieldRaised && this.attackerPosition && prismShieldCovers(
-      this.position, gardenFacingVector[this.facing], this.attackerPosition(),
-    )) {
+    if (this.attackerPosition && this.shieldCovers(this.attackerPosition())) {
       request = { ...request, amount: Math.round(request.amount * prismGuard.shieldDamageRatio) };
       this.shieldHitAt = this.clock();
     }
@@ -105,16 +113,32 @@ export class GardenMonster implements CombatTarget {
     return result;
   }
 
+  knockback(origin: Point, distance: number, stun = combatConfig.enemyHit.skill.stun): void {
+    if (this.defeated || this.shieldCovers(this.attackerPosition?.() ?? origin)) return;
+    this.recoil.start(origin, distance, stun, gardenFacingVector[this.facing]);
+    if (stun > 0) {
+      this.action = { phase: "hunt", readyAt: this.clock() };
+      this.retreatStarted = undefined;
+      this.marks.clear();
+    }
+  }
+
   update(
     time: number, alert: boolean, player: Point, map: GardenBattlefield, neighbors: readonly GardenMonster[],
     requestWindup: (kind: GardenMonsterKind, group: number) => boolean, spores: GardenSporeVolleys,
-    hit: (damage: number) => void,
+    hit: GardenHit,
   ): void {
     if (this.action.phase === "dead") return;
+    if (this.recoil.stunned) {
+      this.updateVisuals(time);
+      return;
+    }
+    this.recoil.beforeAI();
     if (this.action.phase === "idle" && alert) this.action = { phase: "hunt", readyAt: time + 170 + this.phase * 55 };
     else if (this.action.phase === "hunt" && !alert) this.setIdle(time);
     const action = this.action;
     const here = this.position;
+    if (action.phase === "windup") this.followWindup(action.attack, map);
     if (action.phase === "idle" || (action.phase === "hunt" && this.kind !== "p")) {
       this.setFacing(gardenMovementFacing({
         x: here.x - this.lastPosition.x,
@@ -147,6 +171,11 @@ export class GardenMonster implements CombatTarget {
         }
         break;
     }
+    this.recoil.afterAI();
+    this.updateVisuals(time);
+  }
+
+  private updateVisuals(time: number): void {
     this.lastPosition = { ...this.position };
     this.lastUpdateAt = time;
     this.draw(time);
@@ -303,6 +332,19 @@ export class GardenMonster implements CombatTarget {
     this.action = { phase: "windup", started: time, attack };
   }
 
+  private followWindup(attack: LockedAttack, map: GardenBattlefield): void {
+    const here = { ...this.position };
+    if (Math.hypot(here.x - this.lastPosition.x, here.y - this.lastPosition.y) < 0.001) return;
+    // 击退可以移动蓄力中的异种，保留锁定方向并从新位置重新截停预警路径。
+    const rebase = (path: GardenAttackPath, clearance: number) =>
+      map.attackPath(here, path.direction, path.length, clearance);
+    if (attack.type === "spores") {
+      attack.paths = attack.paths.map(path => rebase(path, gardenSpores.radius));
+    } else {
+      attack.path = rebase(attack.path, attack.type === "lunge" ? gardenMonsterBodySize / 2 : 0);
+    }
+  }
+
   private setFacing(facing: GardenFacing): void {
     if (facing === this.facing) return;
     this.facing = facing;
@@ -315,17 +357,17 @@ export class GardenMonster implements CombatTarget {
 
   private release(
     time: number, attack: LockedAttack, player: Point, map: GardenBattlefield, spores: GardenSporeVolleys,
-    hit: (damage: number) => void,
+    hit: GardenHit,
   ): void {
     if (attack.type === "spores") {
       this.action = { phase: "release", started: time };
-      spores.fire(attack.paths, time);
+      spores.fire(attack.paths, time, this.id);
       return;
     }
     if (attack.type === "slam") {
       this.action = { phase: "release", started: time, slam: attack };
       const contact = prismSlamContact(attack.path, player);
-      if (contact && map.lineClear(contact, player)) hit(this.spec.damage);
+      if (contact && map.lineClear(contact, player)) hit(this.spec.damage, this.id, this.position);
       return;
     }
     const action = { phase: "lunge" as const, started: time, attack, distance: 0, connected: false };
@@ -335,9 +377,19 @@ export class GardenMonster implements CombatTarget {
 
   private sweepLunge(
     time: number, action: Extract<Action, { phase: "lunge" }>, player: Point, map: GardenBattlefield,
-    hit: (damage: number) => void,
+    hit: GardenHit,
   ): void {
-    const { path, speed, radius } = action.attack;
+    const { speed, radius } = action.attack;
+    const lastPoint = attackPathPoint(action.attack.path, action.distance);
+    const here = { ...this.position };
+    if (Math.hypot(here.x - lastPoint.x, here.y - lastPoint.y) >= 0.001) {
+      const { path } = action.attack;
+      // 首段击退仍允许冲刺继续。从被推到的位置扫过剩余行程，避免回跳或隔墙命中。
+      action.attack.path = map.attackPath(here, path.direction, path.length - action.distance, gardenMonsterBodySize / 2);
+      action.started += action.distance / speed * 1000;
+      action.distance = 0;
+    }
+    const { path } = action.attack;
     const distance = Math.min(path.length, (time - action.started) * speed / 1000);
     const position = attackPathPoint(path, distance);
     // 位移和判定使用预警时截停的中心路径，包括低帧率跨过终点的最后一段。
@@ -346,7 +398,7 @@ export class GardenMonster implements CombatTarget {
       const contact = attackContact(path, action.distance, distance, player, radius);
       if (contact && map.lineClear(contact, player)) {
         action.connected = true;
-        hit(this.spec.damage);
+        hit(this.spec.damage, this.id, contact);
       }
     }
     action.distance = distance;

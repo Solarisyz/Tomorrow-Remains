@@ -9,6 +9,7 @@ import type { DamageRequest, DamageResult, Point } from "../core/contracts";
 import { Health } from "../core/Health";
 import { clipGardenAttack } from "./gardenAttackPath";
 import { GardenNavigation } from "./GardenNavigation";
+import type { GardenBattlefield } from "./GardenBattlefield";
 
 const { x, y, tileWidth: w, tileHeight: h } = gardenGrid;
 type Obstacle = CombatTarget & {
@@ -20,7 +21,7 @@ type Obstacle = CombatTarget & {
   shadow: Phaser.GameObjects.Ellipse;
 };
 
-export class SkyGardenMap {
+export class SkyGardenMap implements GardenBattlefield {
   readonly walls: Phaser.Physics.Arcade.StaticGroup;
   readonly viewWidth: number;
   readonly viewHeight: number;
@@ -182,6 +183,10 @@ export class SkyGardenMap {
 
   attackPath(origin: Point, direction: Point, reach: number, clearance: number) {
     return clipGardenAttack(this.tiles, origin, direction, reach, clearance);
+  }
+
+  blocked(point: Point): boolean {
+    return !gardenWalkable(this.tiles, ...gardenCellAt(point));
   }
 
   lineClear(from: Point, to: Point, endCell?: Cell): boolean {

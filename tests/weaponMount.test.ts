@@ -94,3 +94,23 @@ it.each([[-1, 0], [1, 0], [-1, 1], [1, 1]])("朝向 (%i,%i) 上挑至 45°，连
     }
   }
 });
+
+it("同一人物帧内，三段剑身角度均随瞄准角同步偏转", () => {
+  const weapon = createMount();
+  for (let i = 0; i < 8; i++) {
+    for (const stage of [1, 2, 3]) {
+      const rotation = (offset: number) => {
+        const angle = i * Math.PI / 4 + offset;
+        const aim = { x: Math.cos(angle), y: Math.sin(angle) };
+        const pose = attackPose(stage, 0.15, 0.1, 0.2, 0.4, aim);
+        weapon.update(aim, aim, aim, pose);
+        return weapon.sprite.rotation;
+      };
+      const start = rotation(0);
+      for (const offset of [-0.32, 0.32]) {
+        const delta = rotation(offset) - start;
+        expect(Math.atan2(Math.sin(delta), Math.cos(delta))).toBeCloseTo(offset, 9);
+      }
+    }
+  }
+});

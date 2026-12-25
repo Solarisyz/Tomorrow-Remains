@@ -1,5 +1,7 @@
 import type Phaser from "phaser";
 import dodgeUrl from "../assets/characters/e/dodge.png";
+import hurtUrl from "../assets/characters/e/hurt.png";
+import dashUrl from "../assets/characters/e/dash.png";
 import verticalAttackUrl from "../assets/characters/e/vertical-attack.png";
 import attackUrl from "../assets/characters/e/attack.png";
 import playerUrl from "../assets/trainee.png";
@@ -13,8 +15,8 @@ import schoolPrismGuardUrl from "../assets/levels/school-prism-guard-views.png";
 import gardenFixturesUrl from "../assets/levels/garden-fixtures.png";
 import dummyUrl from "../assets/training-dummy.png";
 import hitUrl from "../assets/wood-hit.wav";
-import openingUrl from "../../art/reference/background/01-opening.png";
-import cityAcademyUrl from "../../art/reference/background/02-city-academy.png";
+import openingUrl from "../../art/reference/background/chapter-01-opening.png";
+import cityAcademyUrl from "../../art/reference/background/chapter-02-city-academy.png";
 import clubroomUrl from "../../art/reference/background/03-clubroom.png";
 import gardenViewUrl from "../../art/reference/background/04-garden.png";
 import rinPortraitUrl from "../../art/reference/character portrait/cp01.png";
@@ -49,6 +51,8 @@ export const textures = {
   characterEIdle8: "character-e-idle-8",
   characterEDodge: "character-e-dodge",
   characterEVerticalAttack: "character-e-vertical-attack",
+  characterEHurt: "character-e-hurt",
+  characterEDash: "character-e-dash",
   characterEAttack: "character-e-attack",
   characterERun: "character-e-run",
   sword: "training-sword",
@@ -121,6 +125,8 @@ export const storyTextures = {
 export function preloadAssets(loader: Phaser.Loader.LoaderPlugin): void {
   loader.image(textures.characterEDodge, dodgeUrl);
   loader.image(textures.characterEVerticalAttack, verticalAttackUrl);
+  loader.image(textures.characterEHurt, hurtUrl);
+  loader.image(textures.characterEDash, dashUrl);
   loader.image(textures.characterEAttack, attackUrl);
   loader.image(textures.player, playerUrl);
   loader.image(textures.academy, academyUrl);
