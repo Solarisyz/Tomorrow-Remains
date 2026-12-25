@@ -132,9 +132,10 @@
 
 | 文件 | 设计重点 |
 | --- | --- |
-| [A · 动画赛璐璐](../art/reference/monsters/m5/sky-ray-a-anime.png) | 正面展翼，以凛的背影交代第一次登场的尺度 |
+| [A · 动画赛璐璐](../art/reference/monsters/m5/sky-ray-a-anime.png) | 选定为 Boss 登场动画的重要参考，以凛的背影交代展翼尺度 |
 | [B · 写实晶体](../art/reference/monsters/m5/sky-ray-b-crystal.png) | 厚晶翼的切面、透明体腔与折射 |
 | [C · 矿物水彩](../art/reference/monsters/m5/sky-ray-c-watercolor.png) | 层叠半透明鳍片、腹部墨蓝海流与金色尾须 |
+| [巡空鳐正面设定图](../art/reference/monsters/m5/sky-ray-front.png) | OpenAI 内置 ImageGen 以 A 版为依据生成。平视展翼，明确卷曲头鳍、眼位和腹部三对加一束中线尾须 |
 
 ## 第一章序幕
 
