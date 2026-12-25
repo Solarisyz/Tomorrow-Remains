@@ -126,6 +126,16 @@
 
 > Use the three supplied images as exact design and pose references for the same Prism Guard. Image 1 front, image 2 left-facing side, image 3 back. Produce one horizontal three-panel sprite atlas on genuinely transparent alpha, no panels/lines/text, measured uniform full figure height and consistent baseline, generous gutters with each full figure contained in its own third. Left third front, centre third exact profile facing left, right third back. Reproduce faithfully the angular pearl white floating plates, three-part broken halo, amber faceted chest core, vertically held paired oval crystal shields and pointed leg plates. Keep the strong amber backlighting in the spaces between pieces, and preserve the clean anime linework and restrained shading. Clear every background and ground shadow and retain transparent space in the gaps between pieces. No base, shader halo, border, gray field, checkerboard pattern, contact shadow, props, labels or characters besides the three views of this exact guard.
 
+## 第一章 Boss 巡空鳐
+
+三张 PNG 由 OpenAI 内置 ImageGen 根据[巡空鳐设定与出场](design/晴空彼侧_世界观设计.md#75-巡空鳐sky-ray)生成，供造型与出场构图评审。A 版人物外观参考项目内的[朝雾凛立绘预览](../art/reference/character%20portrait/A-preview.png)。[生成提示](../art/reference/monsters/m5/Prompts.md)
+
+| 文件 | 设计重点 |
+| --- | --- |
+| [A · 动画赛璐璐](../art/reference/monsters/m5/sky-ray-a-anime.png) | 正面展翼，以凛的背影交代第一次登场的尺度 |
+| [B · 写实晶体](../art/reference/monsters/m5/sky-ray-b-crystal.png) | 厚晶翼的切面、透明体腔与折射 |
+| [C · 矿物水彩](../art/reference/monsters/m5/sky-ray-c-watercolor.png) | 层叠半透明鳍片、腹部墨蓝海流与金色尾须 |
+
 ## 第一章序幕
 
 原始素材由用户随仓库工作区提供。Vite 打包运行时素材，Phaser 在启动时预载。作者、可发布许可和署名要求待核实，投递前按占位素材处理。
