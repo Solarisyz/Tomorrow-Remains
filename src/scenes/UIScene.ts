@@ -19,8 +19,12 @@ export class UIScene extends Phaser.Scene {
     const hud = new TrainingHud(this);
     this.debug = new DebugPanel(this);
     hud.showHealth(gameplay.playerHealth);
+    hud.showCharacter(gameplay.player.character);
 
     const keyboard = this.input.keyboard!;
+    const switchCharacter = () => hud.showCharacter(gameplay.switchCharacter());
+    keyboard.addKey("C").on("down", switchCharacter);
+    button(this, 990, 64, 148, "切换角色 · C", switchCharacter);
     keyboard.addKey("ESC").on("down", () => gameplay.togglePause());
     keyboard.addKey(restartKey).on("down", () => gameplay.restartTraining());
     keyboard.addKey("R").on("down", () => {
@@ -29,7 +33,7 @@ export class UIScene extends Phaser.Scene {
     keyboard.addKey("F3").on("down", () => this.debug.toggle());
     keyboard.addKey("F2").on("down", () => this.debug.toggle());
     const returnToMenu = () => {
-      gameplay.scene.stop();
+      gameplay.leaveTraining();
       this.scene.start(sceneKeys.menu);
     };
     keyboard.addKey("M").on("down", returnToMenu);
