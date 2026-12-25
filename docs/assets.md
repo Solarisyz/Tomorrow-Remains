@@ -203,7 +203,7 @@
 
 | 文件 | 用途 |
 |---|---|
-| [stable-node-map.png](../art/reference/rooftop-intro/stable-node-map.png) | 稳定节点俯视单屏地图，包含通信终端、补给柜与天台楼梯 |
+| [stable-node-map.png](../art/reference/rooftop-intro/stable-node-map.png) | 资源键 `stable-node-map`，供主菜单稳定区预览运行时按需加载。包含通信终端、补给柜与天台楼梯 |
 | [01-rooftop-threshold.png](../art/reference/rooftop-intro/01-rooftop-threshold.png) | 凛跨过门槛 |
 | [02-cloud-plaza.png](../art/reference/rooftop-intro/02-cloud-plaza.png) | 展翼前的空旷云上广场 |
 | [03-ray-surfacing.png](../art/reference/rooftop-intro/03-ray-surfacing.png) | 巡空鳐露出翼尖 |

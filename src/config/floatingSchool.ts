@@ -1,3 +1,4 @@
+import stableNodeArt from "../../art/reference/rooftop-intro/stable-node-map.png";
 import entranceArt from "../assets/levels/floating-school-entrance.png";
 import corridorArt from "../assets/levels/floating-school-corridor.png";
 import classroomArt from "../assets/levels/floating-school-classroom.png";
@@ -5,7 +6,7 @@ import labArt from "../assets/levels/floating-school-lab.png";
 import type { Point } from "../core/contracts";
 import type { GardenMonsterKind } from "./skyGarden";
 
-export type SchoolStage = "entrance" | "corridor" | "classroom" | "lab";
+export type SchoolStage = "entrance" | "corridor" | "classroom" | "lab" | "stable";
 export type SchoolBounds = readonly [left: number, top: number, right: number, bottom: number];
 type SchoolSpawn = readonly [kind: GardenMonsterKind, x: number, y: number];
 export type SchoolWave = readonly (readonly SchoolSpawn[])[];
@@ -19,7 +20,7 @@ type SchoolMap = {
   bounds: SchoolBounds;
   barriers: readonly SchoolBounds[];
   waves?: readonly [SchoolWave] | readonly [SchoolWave, SchoolWave];
-  goal: Waypoint;
+  goal?: Waypoint;
   exit?: Waypoint;
   next?: SchoolStage;
 };
@@ -69,6 +70,19 @@ export const floatingSchool: Record<SchoolStage, SchoolMap> = {
       [["d", 640, 503], ["b", 692, 364], ["s", 759, 474]],
       [["p", 1032, 365], ["b", 1104, 278], ["d", 1049, 478]],
     ]],
+  },
+  stable: {
+    name: "稳定区", section: "教学楼上层维护平台",
+    texture: "stable-node-map", url: stableNodeArt,
+    spawn: { x: 177, y: 550 },
+    goal: { x: 572, y: 270, name: "通讯终端", action: "恢复通讯" },
+    bounds: [145, 137, 1210, 629],
+    barriers: [
+      [145, 137, 891, 194], [1095, 137, 1210, 194],
+      [468, 190, 670, 239], [1016, 405, 1210, 553],
+      [1146, 194, 1210, 261], [1165, 261, 1210, 321],
+      [1187, 321, 1210, 405], [1188, 553, 1210, 629],
+    ],
   },
   lab: {
     name: "晶化实验区", section: "错位的教学楼    3 / 3",

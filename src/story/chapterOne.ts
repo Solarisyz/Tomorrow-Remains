@@ -8,11 +8,11 @@ export type StoryLine =
   | { kind: "thought" | "dialogue" | "comms"; speaker: keyof typeof speakers; text: string };
 
 export type StoryEvent =
-  | { type: "background"; image: "opening" | "city" | "clubroom" | "schoolEntrance"; transition: "fadeIn" | "crossfade" | "fadeThrough"; sound?: "air" | "campus" }
+  | { type: "background"; image: "opening" | "city" | "clubroom" | "schoolEntrance" | "stableNode"; transition: "fadeIn" | "crossfade" | "fadeThrough"; sound?: "air" | "campus" }
   | { type: "line"; line: StoryLine }
   | { type: "hold"; durationMs: number; caption?: string }
   | { type: "connect" }
-  | { type: "end"; destination: "mission" | "floatingSchool" };
+  | { type: "end"; destination: "mission" | "floatingSchool" | "stableNode" };
 
 export const chapterOne: readonly StoryEvent[] = [
   { type: "background", image: "opening", transition: "fadeIn", sound: "air" },
@@ -65,11 +65,12 @@ export const schoolDialogue = {
   stabilized: { kind: "comms", speaker: "maho", text: "返航坐标已同步。右边的裂口接着上层天台。" },
 } as const satisfies Record<string, StoryLine>;
 
-// 待稳定节点地图接入时播放。通话结束后回到节点地图，由玩家确认登顶。
-export const stableNodeComms = [
+export const stableNodeComms: readonly StoryEvent[] = [
+  { type: "background", image: "stableNode", transition: "fadeIn" },
   { type: "connect" },
   { type: "line", line: { kind: "comms", speaker: "rin", text: "老师，听得见吗？教学楼的三处读数都记下来了。我到稳定节点了。" } },
   { type: "line", line: { kind: "comms", speaker: "maho", text: "听得见，返航坐标已同步。前方监测节点的以太读数在往上跳，源头在天台。" } },
   { type: "line", line: { kind: "comms", speaker: "maho", text: "右边有应急补给。先检查装备。要是信号突然增强，就按返航坐标撤离。" } },
   { type: "line", line: { kind: "comms", speaker: "rin", text: "明白。我沿着信号上去。" } },
-] as const satisfies readonly Extract<StoryEvent, { type: "connect" | "line" }>[];
+  { type: "end", destination: "stableNode" },
+];

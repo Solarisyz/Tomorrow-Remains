@@ -104,7 +104,7 @@
 
 [全局音量控件](../src/ui/masterVolume.ts) 直接调节 Phaser 游戏实例的主音量，适用于正在播放和随后创建的音乐与音效。浏览器本地存储保留最近设置，场景切换时沿用该音量。
 
-[MissionScene.ts](../src/scenes/MissionScene.ts) 从同一数据文件读取委托信息，确认出勤后启动 `SkyGardenScene`。主菜单也有空中庭院与训练营的独立入口。空中庭院的异种与可破坏障碍都提供 `CombatTarget`。
+[MissionScene.ts](../src/scenes/MissionScene.ts) 从同一数据文件读取委托信息，确认出勤后启动 `SkyGardenScene`。主菜单的第一章入口集中启动序幕、庭院、教学楼和稳定区。日耀广场与庭院共用同一个菜单选项。训练营从主菜单单独启动。空中庭院的异种与可破坏障碍都提供 `CombatTarget`。
 
 | 模块 | 职责 |
 |---|---|
@@ -121,7 +121,7 @@
 | [GardenSporeVolleys.ts](../src/enemies/GardenSporeVolleys.ts) | 管理已射出的孢子。每轮最多结算一次，已射出的孢子在施放者死亡后仍可飞行，清场或结算时收回 |
 | [ExpeditionHud.ts](../src/ui/ExpeditionHud.ts) | 空中庭院和教学楼共用的生命、闪避、目标提示及弹窗。通讯台词沿用章节数据，按台词类型呈现 |
 
-庭院跨区传递同一份 `RunState`，切图清理临时状态。最后一区结算后，教学楼沿用当前生命值及其既有生命上限。教学楼继续使用休息站、通讯与残响占位流程。玩家可在主菜单直接从教学楼入口开始。
+庭院跨区传递同一份 `RunState`，切图清理临时状态。最后一区结算后，教学楼沿用当前生命值及其既有生命上限。教学楼继续使用休息站、通讯与残响占位流程。玩家可通过共用入口从教学楼休息站开始。
 
 普攻与技能使用地图通行数据。障碍破坏后，寻路与技能阻挡都读取新地砖。异种与孢子将伤害量、来源 ID 和命中方向所需的世界坐标交给庭院伤害结算。首段推开异种后，已锁定的攻击方向继续保留，预警和剩余冲刺路径从新位置按地形截停。棱镜卫士举盾时，正面命中减伤并抵抗击退与硬直。场景退出时，异种物理体随场景释放，击退监听随之注销。
 
@@ -137,7 +137,7 @@
 
 ## 悬浮教学楼
 
-空中庭院最后一个出口将当前生命值交给 [FloatingSchoolScene.ts](../src/scenes/FloatingSchoolScene.ts)。主菜单也可直接启动教学楼入口，使用默认满生命值。休息站选项确认后，用 `schoolArrival` 章节片段启动 `StoryScene`。片段使用已加载的教学楼入口背景，结束时把生命值和断裂走廊入口交还探索场景。
+空中庭院最后一个出口将当前生命值交给 [FloatingSchoolScene.ts](../src/scenes/FloatingSchoolScene.ts)。菜单的共用入口也可直接启动教学楼入口，使用默认满生命值。「直达稳定区」以 `stage: "stable"` 加载维护平台，沿用教学楼的角色、地形碰撞、暂停和音乐。终端通过 `stableNode` 片段播放恢复通讯台词，结束后交回生命值、音乐和终端前的位置。休息站选项确认后，用 `schoolArrival` 章节片段启动 `StoryScene`。片段使用已加载的教学楼入口背景，结束时把生命值和断裂走廊入口交还探索场景。
 
 [floatingSchool.ts](../src/config/floatingSchool.ts) 定义单屏图片、地面边界、静态障碍、交互点和异种编组。[FloatingSchoolMap.ts](../src/levels/FloatingSchoolMap.ts) 按设计画布像素配置 Arcade 边界与碰撞。[SchoolTerrain.ts](../src/levels/SchoolTerrain.ts) 从同一组碰撞矩形生成可绕行的拐点，供寻路、视线及攻程截停使用。
 

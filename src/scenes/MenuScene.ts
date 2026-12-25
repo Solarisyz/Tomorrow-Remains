@@ -18,23 +18,32 @@ export class MenuScene extends Phaser.Scene {
 
     label(this, 44, 83, "TOMORROW", 51, palette.text, true);
     label(this, 45, 139, "REMAINS", 51, palette.aqua, true);
-    label(this, 47, 207, "选择挑战", 17, palette.muted);
+    const heading = label(this, 47, 207, "", 17, palette.muted);
+    const entries = this.add.container();
 
-    this.add.rectangle(249, 330, 408, 126, palette.blue).setStrokeStyle(1, palette.line);
-    label(this, 63, 277, "第一章 · 晴空下的异响", 14, palette.aqua, true);
-    label(this, 62, 300, "空中庭院", 28, palette.text, true);
-    label(this, 63, 346, "三处调查区域", 15, palette.muted);
-    button(this, 370, 333, 128, "开始调查", () => this.scene.start(sceneKeys.skyGarden, { stage: 0 }), true);
+    const showMain = () => {
+      heading.setText("选择挑战");
+      entries.removeAll(true);
+      entries.add([
+        button(this, 249, 316, 408, "第一章入口", showChapter, true),
+        button(this, 249, 379, 408, "进入训练营", () => this.scene.start(sceneKeys.game)),
+      ]);
+    };
 
-    this.add.rectangle(249, 481, 408, 126, 0x192f48).setStrokeStyle(1, palette.line);
-    label(this, 63, 428, "自由练习", 14, palette.gold, true);
-    label(this, 62, 451, "训练营", 28, palette.text, true);
-    label(this, 63, 497, "长剑三连击与闪避取消", 15, palette.muted);
-    button(this, 370, 484, 128, "进入训练", () => this.scene.start(sceneKeys.game));
+    const showChapter = () => {
+      heading.setText("第一章 · 晴空下的异响");
+      entries.removeAll(true);
+      entries.add([
+        button(this, 249, 298, 408, "播放第一章序幕", () => this.scene.start(sceneKeys.story, {}), true),
+        button(this, 249, 356, 408, "空中庭院调查 · 日耀广场", () => this.scene.start(sceneKeys.skyGarden, { stage: 0 })),
+        button(this, 249, 414, 408, "直达教学楼休息站", () =>
+          this.scene.start(sceneKeys.floatingSchool, { stage: "entrance" })),
+        button(this, 249, 472, 408, "直达稳定区", () =>
+          this.scene.start(sceneKeys.floatingSchool, { stage: "stable" })),
+        button(this, 249, 550, 408, "返回主菜单", showMain),
+      ]);
+    };
 
-    button(this, 127, 601, 164, "播放第一章序幕", () => this.scene.start(sceneKeys.story, {}));
-    button(this, 327, 601, 212, "日曜广场 · 试炼", () => this.scene.start(sceneKeys.academy, {}));
-    button(this, 239, 655, 388, "直达教学楼休息站", () =>
-      this.scene.start(sceneKeys.floatingSchool, { stage: "entrance" }));
+    showMain();
   }
 }

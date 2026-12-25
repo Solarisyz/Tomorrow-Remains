@@ -1,8 +1,9 @@
 import Phaser from "phaser";
 import { floatingSchool } from "../config/floatingSchool";
 import { storyTextures } from "../core/assets";
+import type { Point } from "../core/contracts";
 import type { SchoolMusic } from "../core/SchoolMusic";
-import { chapterOne, schoolArrival, type StoryEvent } from "../story/chapterOne";
+import { chapterOne, schoolArrival, stableNodeComms, type StoryEvent } from "../story/chapterOne";
 import { StoryAudio } from "../story/StoryAudio";
 import { label, palette } from "../ui/academyWidgets";
 import { StoryDialogue } from "../ui/StoryDialogue";
@@ -10,7 +11,13 @@ import { sceneKeys } from "./sceneKeys";
 
 const glyphMs = 35;
 const narrationGlyphMs = 75;
-type StoryStart = { section?: "schoolArrival"; health?: number; music?: SchoolMusic };
+const schoolScripts = { schoolArrival, stableNode: stableNodeComms };
+const backgrounds = {
+  ...storyTextures.backgrounds,
+  schoolEntrance: floatingSchool.entrance.texture,
+  stableNode: floatingSchool.stable.texture,
+};
+type StoryStart = { section?: keyof typeof schoolScripts; health?: number; music?: SchoolMusic; stableReturn?: Point };
 
 export class StoryScene extends Phaser.Scene {
   private dialogue!: StoryDialogue;
@@ -19,6 +26,7 @@ export class StoryScene extends Phaser.Scene {
   private background?: Phaser.GameObjects.Image;
   private script: readonly StoryEvent[] = chapterOne;
   private health?: number;
+  private stableReturn?: Point;
   private nextIndex = 0;
   private glyphs: string[] | null = null;
   private typed = 0;
@@ -29,14 +37,15 @@ export class StoryScene extends Phaser.Scene {
     super(sceneKeys.story);
   }
 
-  init({ section, health, music }: StoryStart = {}): void {
-    this.script = section === "schoolArrival" ? schoolArrival : chapterOne;
+  init({ section, health, music, stableReturn }: StoryStart = {}): void {
+    this.script = section ? schoolScripts[section] : chapterOne;
     this.health = health;
+    this.stableReturn = stableReturn;
     this.schoolMusic = music;
   }
 
   preload(): void {
-    StoryAudio.preload(this, this.script === schoolArrival);
+    StoryAudio.preload(this, this.script !== chapterOne);
   }
 
   create(): void {
@@ -116,13 +125,18 @@ export class StoryScene extends Phaser.Scene {
       case "end":
         this.soundtrack.close();
         this.dialogue.fadeOut(() => this.fadeToBlack(() => {
-          if (event.destination === "floatingSchool") {
-            const music = this.schoolMusic;
-            this.schoolMusic = undefined;
-            this.scene.start(sceneKeys.floatingSchool, { stage: "corridor", health: this.health, music });
-          } else {
+          if (event.destination === "mission") {
             this.scene.start(sceneKeys.mission);
+            return;
           }
+          const music = this.schoolMusic;
+          this.schoolMusic = undefined;
+          this.scene.start(sceneKeys.floatingSchool, {
+            stage: event.destination === "stableNode" ? "stable" : "corridor",
+            health: this.health,
+            music,
+            stableReturn: this.stableReturn,
+          });
         }));
         break;
     }
@@ -132,8 +146,7 @@ export class StoryScene extends Phaser.Scene {
     const camera = this.cameras.main;
     const placeImage = () => {
       const { width, height } = this.scale.gameSize;
-      const texture = event.image === "schoolEntrance" ? floatingSchool.entrance.texture
-        : storyTextures.backgrounds[event.image];
+      const texture = backgrounds[event.image];
       this.background = this.add.image(width / 2, height / 2, texture)
         .setDisplaySize(width, height).setDepth(-1);
       return this.background;
