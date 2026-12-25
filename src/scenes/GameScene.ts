@@ -7,12 +7,13 @@ import { combatConfig } from "../config/combat";
 import config from "../config/game.json";
 import type { HealthState, InputSnapshot } from "../core/contracts";
 import { AudioManager } from "../core/AudioManager";
-import { sounds } from "../core/assets";
+import { preloadTrainingCharacters, shionTextures, sounds, type PlayerCharacter } from "../core/assets";
 import { GameEvents } from "../core/GameEvents";
 import { InputManager } from "../core/InputManager";
 import { TrainingDummy } from "../enemies/TrainingDummy";
 import { TrainingRoom } from "../levels/TrainingRoom";
 import { PlaceholderPlayer } from "../player/PlaceholderPlayer";
+import { waveLaunchDistance } from "../player/SkillPose";
 import { WeaponMount } from "../weapons/WeaponMount";
 import { sceneKeys } from "./sceneKeys";
 
@@ -30,9 +31,14 @@ export class GameScene extends Phaser.Scene {
 
   private inputManager!: InputManager;
   private paused = false;
+  private startingCharacter: PlayerCharacter = "rin";
 
   constructor() {
     super(sceneKeys.game);
+  }
+
+  preload(): void {
+    preloadTrainingCharacters(this);
   }
 
   create(): void {
@@ -59,6 +65,8 @@ export class GameScene extends Phaser.Scene {
     this.gameEvents = new GameEvents();
     const room = new TrainingRoom(this);
     this.player = new PlaceholderPlayer(this);
+    this.player.character = this.startingCharacter;
+    this.combat.skills.waveLaunch = aim => waveLaunchDistance(aim, this.player.character);
     this.weapon = new WeaponMount(this, config.player.weaponOffset);
     this.targets = config.dummy.positions.map((point, index) =>
       new TrainingDummy(this, this.gameEvents, `dummy-${index + 1}`, point));
@@ -138,7 +146,21 @@ export class GameScene extends Phaser.Scene {
   }
 
   restartTraining(): void {
+    this.startingCharacter = this.player.character;
     this.scene.stop(sceneKeys.ui);
     this.scene.restart();
+  }
+
+  leaveTraining(): void {
+    this.startingCharacter = "rin";
+    this.scene.stop();
+  }
+
+  switchCharacter(): PlayerCharacter {
+    if (this.paused || this.combat.state !== "idle") return this.player.character;
+    if (Object.values(shionTextures).every((key) => this.textures.exists(key))) {
+      this.player.character = this.player.character === "rin" ? "shion" : "rin";
+    }
+    return this.player.character;
   }
 }

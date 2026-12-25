@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { HealthState } from "../core/contracts";
+import { trainingCharacters, type PlayerCharacter } from "../core/assets";
 import { restartKey } from "../core/keyBindings";
 
 const font = "Segoe UI, Microsoft YaHei, sans-serif";
@@ -7,6 +8,8 @@ const font = "Segoe UI, Microsoft YaHei, sans-serif";
 export class TrainingHud {
   private readonly healthFill: Phaser.GameObjects.Rectangle;
   private readonly healthText: Phaser.GameObjects.Text;
+  private readonly characterName: Phaser.GameObjects.Text;
+  private readonly portrait: Phaser.GameObjects.Image;
   private readonly pauseOverlay: Phaser.GameObjects.Container;
 
   constructor(private readonly scene: Phaser.Scene) {
@@ -14,6 +17,10 @@ export class TrainingHud {
     this.label(title.x + title.width + 16, 12, "训练场", 15, "#9fadc2");
     this.label(1224, 12, `WASD / 方向键 移动转向    ·    左键 朝鼠标攻击    ·    Esc 暂停    ·    ${restartKey} 重开    ·    F3 调试`,
       15, "#e7edf5").setOrigin(1, 0);
+
+    scene.add.rectangle(77, 65, 42, 48, 0x1b2638).setStrokeStyle(1, 0x54667e);
+    this.portrait = scene.add.image(77, 65, trainingCharacters.rin.portrait);
+    this.characterName = this.label(112, 52, "", 20, "#f2eee6").setFontStyle("bold");
 
     const graphics = scene.add.graphics();
     graphics.lineStyle(1, 0x37465d).strokeLineShape(new Phaser.Geom.Line(56, 633, 1224, 633));
@@ -45,6 +52,13 @@ export class TrainingHud {
   showHealth({ current, max }: HealthState): void {
     this.healthText.setText(`${current} / ${max}`);
     this.healthFill.setScale(max > 0 ? Phaser.Math.Clamp(current / max, 0, 1) : 0, 1);
+  }
+
+  showCharacter(character: PlayerCharacter): void {
+    const { name, portrait } = trainingCharacters[character];
+    this.portrait.setTexture(portrait);
+    this.portrait.setScale(44 / this.portrait.height);
+    this.characterName.setText(name);
   }
 
   showPaused(paused: boolean): void {

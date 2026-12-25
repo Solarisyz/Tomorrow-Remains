@@ -4,6 +4,12 @@ import hurtUrl from "../assets/characters/e/hurt.png";
 import dashUrl from "../assets/characters/e/dash.png";
 import verticalAttackUrl from "../assets/characters/e/vertical-attack.png";
 import attackUrl from "../assets/characters/e/attack.png";
+import shionIdleUrl from "../assets/characters/shion/idle-8.png";
+import shionRunUrl from "../assets/characters/shion/run.png";
+import shionAttackUrl from "../assets/characters/shion/attack.png";
+import shionVerticalAttackUrl from "../assets/characters/shion/vertical-attack.png";
+import shionDodgeUrl from "../assets/characters/shion/dodge.png";
+import shionPortraitUrl from "../assets/characters/shion/portrait.png";
 import playerUrl from "../assets/trainee.png";
 import swordUrl from "../assets/weapons/arc-sword.png";
 import academyUrl from "../assets/levels/academy-plaza.png";
@@ -39,6 +45,11 @@ const [runUrl] = Object.values(import.meta.glob<string>(
 
 export const characterEFrameSize = 512;
 export const runFrameSize = 256;
+
+export const shionTextures = {
+  idle: "shion-idle-8", run: "shion-run", attack: "shion-attack",
+  verticalAttack: "shion-vertical-attack", dodge: "shion-dodge", portrait: "shion-training-portrait",
+} as const;
 
 export const textures = {
   room: "training-room",
@@ -121,6 +132,27 @@ export const storyTextures = {
   backgrounds: { opening: "story-opening", city: "story-city", clubroom: "story-clubroom" },
   portraits: { rin: "story-rin", maho: "story-maho" },
 } as const;
+
+export const trainingCharacters = {
+  rin: { name: "朝雾凛", portrait: storyTextures.portraits.rin },
+  shion: { name: "结城紫苑", portrait: shionTextures.portrait },
+} as const;
+
+export type PlayerCharacter = keyof typeof trainingCharacters;
+
+export function preloadTrainingCharacters(scene: Phaser.Scene): void {
+  const sheets = [
+    [shionTextures.idle, shionIdleUrl, characterEFrameSize],
+    [shionTextures.run, shionRunUrl, runFrameSize],
+    [shionTextures.attack, shionAttackUrl, runFrameSize],
+    [shionTextures.verticalAttack, shionVerticalAttackUrl, runFrameSize],
+    [shionTextures.dodge, shionDodgeUrl, runFrameSize],
+  ] as const;
+  for (const [key, url, size] of sheets) {
+    if (!scene.textures.exists(key)) scene.load.spritesheet(key, url, { frameWidth: size, frameHeight: size });
+  }
+  if (!scene.textures.exists(shionTextures.portrait)) scene.load.image(shionTextures.portrait, shionPortraitUrl);
+}
 
 export function preloadAssets(loader: Phaser.Loader.LoaderPlugin): void {
   loader.image(textures.characterEDodge, dodgeUrl);

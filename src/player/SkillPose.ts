@@ -1,9 +1,11 @@
 import { angleOffset, sector } from "./Facing";
 import { skills } from "../config/build";
+import type { PlayerCharacter } from "../core/assets";
 import type { Point } from "../core/contracts";
 import type { SkillController } from "../skills/SkillController";
 import { swordGeometry } from "../weapons/SwordGeometry";
 import { attackFrame, type AttackPose } from "./AttackPose";
+import { shionActionLayout, shionAttackGrip } from "./ShionFrames";
 
 const circle = 2 * Math.PI;
 const unit = (t: number) => Math.max(0, Math.min(1, t));
@@ -14,10 +16,15 @@ const waveExtension = 12;
 export const waveHeight = 38;
 
 // 从脚底支点到持剑手的平面投影。角色腰线比脚底高 46 px，出刃时抬身 2 px。
-function waveProjection(aim: Point) {
+function waveProjection(aim: Point, character: PlayerCharacter) {
   const frame = attackFrame(sector(Math.atan2(aim.y, aim.x)), 1);
-  const dx = (frame.hand.x - frame.originX * frame.width) * frame.scale * (frame.flip ? -1 : 1);
-  const dy = (frame.hand.y - frame.originY * frame.height) * frame.scale + waveHeight + 8 - 2;
+  const { size, displaySize, footX, footY } = shionActionLayout;
+  const grip = character === "shion" ? shionAttackGrip(frame.vertical, frame.key) : frame.hand;
+  const anchor = character === "shion"
+    ? { x: footX, y: footY, scale: displaySize / size }
+    : { x: frame.originX * frame.width, y: frame.originY * frame.height, scale: frame.scale };
+  const dx = (grip.x - anchor.x) * anchor.scale * (frame.flip ? -1 : 1);
+  const dy = (grip.y - anchor.y) * anchor.scale + waveHeight + 8 - 2;
   const reach = (swordGeometry.tip - swordGeometry.grip) * swordGeometry.width;
   // 沿垂直于出剑方向的轴调整重心，剑尖与伤害中心线在同一腰高平面。
   const lateral = dy * aim.x - dx * aim.y;
@@ -27,12 +34,12 @@ function waveProjection(aim: Point) {
   };
 }
 
-export function waveLaunchDistance(aim: Point) {
-  return waveProjection(aim).distance;
+export function waveLaunchDistance(aim: Point, character: PlayerCharacter = "rin") {
+  return waveProjection(aim, character).distance;
 }
 
 export function skillPose(
-  cast: SkillController["cast"], facing: Point, boostAge: number,
+  cast: SkillController["cast"], facing: Point, boostAge: number, character: PlayerCharacter = "rin",
 ): Motion | undefined {
   if (cast?.id === "dash") {
     const [wind, active, tail] = skills.dash.timing;
@@ -60,7 +67,7 @@ export function skillPose(
     const side = [3, 4, 5].includes(sector(base)) ? -1 : 1;
     const offset = side * (-1.68 * (draw - cut) + 1.81 * (follow - settle));
     const angle = base + offset;
-    const { shift } = waveProjection(cast.aim);
+    const { shift } = waveProjection(cast.aim, character);
     const weight = cut - follow;
     return {
       blade: t === wind ? cast.aim : { x: Math.cos(angle), y: Math.sin(angle) },

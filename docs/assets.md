@@ -44,6 +44,21 @@
 
 [受击图](../src/assets/characters/e/hurt.png) 使用资源键 `character-e-hurt`，由 OpenAI 内置图像工具参考用户提供的 `pose_02.png` 生成。971 × 1619 透明 PNG，五行分别为正面、右前、右侧、右后、背面，三列为受击、后仰与屈膝恢复。镜像、支点与手心坐标见 [HitReaction.ts](../src/player/HitReaction.ts)。参考图作者、许可与署名待确认，投递前按占位素材核对。
 
+## 结城紫苑训练场素材
+
+角色外形来自用户提供的[角色 02 原画](../art/reference/character%20portrait/cp02.png)。五张图集由 OpenAI 内置 ImageGen 参考原画和凛的对应动作生成，逐帧裁切、等比缩放并对齐脚下投影中心。头像从原画裁切。素材在训练场首次进入时加载，原画与衍生素材的发布许可和署名待核对，投递前按占位素材处理。[生成提示](../art/reference/character-shion/Prompts.md)
+
+| 素材 | 资源键 | RGBA PNG 规格与帧序 |
+|---|---|---|
+| [头像](../src/assets/characters/shion/portrait.png) | `shion-training-portrait` | 112 × 128，训练 HUD 胸像 |
+| [八向待机](../src/assets/characters/shion/idle-8.png) | `shion-idle-8` | 2048 × 1024，每格 512 × 512，右、右下、下、左下、左、左上、上、右上 |
+| [跑步](../src/assets/characters/shion/run.png) | `shion-run` | 1536 × 1280，每行六帧，右、右下、下、上、右上 |
+| [侧向与斜向三连击](../src/assets/characters/shion/attack.png) | `shion-attack` | 1536 × 768，每行六个姿势，右、右下、右上 |
+| [正背面三连击](../src/assets/characters/shion/vertical-attack.png) | `shion-vertical-attack` | 1536 × 512，面向下、面向上各六个姿势 |
+| [低身闪避](../src/assets/characters/shion/dodge.png) | `shion-dodge` | 1024 × 1280，每行四帧，右、右下、下、上、右上 |
+
+待机帧支点为 `(256, 462)`。跑步、攻击与闪避每格为 256 × 256，支点为 `(128, 224)`，左侧三个方向镜像播放。游戏中的帧显示为 116 × 116 世界像素，待机可见人物约 96 像素高。长剑与剑光沿用通用资源，待机、跑步和攻击各帧的握点见 [ShionFrames.ts](../src/player/ShionFrames.ts)。闪避期间隐藏长剑。
+
 ## 通用长剑
 
 [科技长剑](../src/assets/weapons/arc-sword.png) 由 OpenAI 内置图像生成工具原创绘制，使用银白刃面、青色能量槽和黑色握柄。108 × 40 RGBA PNG，剑尖朝 +X，沿用资源键 `training-sword`。通用挂点以握柄中心为原点，尺寸与旋转见 [WeaponMount.ts](../src/weapons/WeaponMount.ts)。投递前核对生成素材许可。
@@ -165,7 +180,7 @@
 | [角色 05 原图](../art/reference/character%20portrait/cp05.png) | 1122 × 1402 RGBA PNG，七濑真帆立绘参考 |
 | [真帆通讯立绘](../src/assets/characters/story/maho-comms-clean.png) | 1122 × 1402 RGBA PNG，资源键 `story-maho`。OpenAI 内置图像工具基于角色 05 原图清理发梢杂边和发卷空隙，沿用原图的表情和姿势。 |
 | [背景 04](../art/reference/background/04-garden.png)、[对话框参考](../art/reference/background/dialogue-panel.png) | 空中庭院和对话框布局参考，存于美术参考目录 |
-| [角色 A 预览](../art/reference/character%20portrait/A-preview.png)、[角色 02](../art/reference/character%20portrait/cp02.png) | 立绘应用预览和角色 02 参考，存于美术参考目录 |
+| [角色 A 预览](../art/reference/character%20portrait/A-preview.png) | 立绘应用预览，存于美术参考目录 |
 
 通讯胸像在 [StoryDialogue.ts](../src/ui/StoryDialogue.ts) 中按通话窗口裁切。活动室对话时，背景与立绘之间叠加一层轻微暗色，以突出人物和字幕。
 

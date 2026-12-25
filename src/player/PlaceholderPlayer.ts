@@ -4,12 +4,13 @@ import { frameDirection } from "./Facing";
 import type Phaser from "phaser";
 import { combatConfig } from "../config/combat";
 import config from "../config/game.json";
-import { characterEFrameSize, runFrameSize, textures } from "../core/assets";
+import { characterEFrameSize, runFrameSize, shionTextures, textures, type PlayerCharacter } from "../core/assets";
 import type { InputSnapshot, Point } from "../core/contracts";
 import { attackFrame, type AttackPose } from "./AttackPose";
 import { characterEHand, characterERunFrameCount, characterERunRows } from "./CharacterEHands";
 import { dodgeFrame } from "./DodgePose";
 import { RunCycle } from "./RunCycle";
+import { shionActionLayout, shionAttackGrip, shionIdleGrip, shionRunGrip } from "./ShionFrames";
 
 const player = config.player;
 const footOffset = 8;
@@ -22,7 +23,9 @@ export class PlaceholderPlayer {
   readonly collider: Phaser.GameObjects.Zone;
   readonly body: Phaser.Physics.Arcade.Body;
   readonly sprite: Phaser.GameObjects.Image;
+  character: PlayerCharacter = "rin";
   private readonly shadow: Phaser.GameObjects.Ellipse;
+  private readonly rinTexture: string;
   private readonly spriteOffsetY: number;
   private readonly hasEightDirections: boolean;
   private readonly hasRun: boolean;
@@ -46,6 +49,7 @@ export class PlaceholderPlayer {
     this.hasRun = scene.textures.exists(textures.characterERun);
     const texture = this.hasEightDirections ? textures.characterEIdle8
       : scene.textures.exists(textures.characterEIdle) ? textures.characterEIdle : textures.player;
+    this.rinTexture = texture;
     this.spriteOffsetY = texture === textures.player ? -8 : footOffset;
     this.sprite = scene.add.image(
       x, y + this.spriteOffsetY, texture, this.hasEightDirections ? this.facingFrame : undefined,
@@ -91,7 +95,7 @@ export class PlaceholderPlayer {
     this.push = undefined;
     this.body.setVelocity(motion?.velocity?.x ?? x * speed, motion?.velocity?.y ?? y * speed);
     this.moving = x !== 0 || y !== 0;
-    if (this.hasEightDirections) {
+    if (this.hasEightDirections || this.character === "shion") {
       this.facingFrame = frameDirection(facing);
     }
   }
@@ -100,20 +104,35 @@ export class PlaceholderPlayer {
     const { x, y } = this.position;
     const travel = Math.hypot(x - this.shadow.x, y + footOffset - this.shadow.y);
     this.shadow.setPosition(x, y + footOffset);
-    this.sprite.setRotation(0).setPosition(x, y + this.spriteOffsetY);
-    if (!this.hasEightDirections) {
+    const shion = this.character === "shion";
+    this.sprite.setRotation(0).setPosition(x, y + (shion ? footOffset : this.spriteOffsetY));
+    if (!this.hasEightDirections && !shion) {
+      if (this.sprite.texture.key !== this.rinTexture) {
+        this.sprite.setTexture(this.rinTexture).setOrigin(0.5).setScale(1);
+        this.hand = undefined;
+        if (this.rinTexture === textures.characterEIdle) {
+          this.sprite.setOrigin(idle.footX / idle.size, idle.footY / idle.size)
+            .setDisplaySize(idle.displaySize, idle.displaySize);
+          this.hand = idle.hand;
+        }
+      }
       this.sprite.setFlipX(aim.x < 0);
       return;
     }
 
-    const step = this.cycle.advance(travel, this.hasRun && this.moving && dodgeProgress === undefined,
+    const step = this.cycle.advance(travel, (this.hasRun || shion) && this.moving && dodgeProgress === undefined,
       this.sprite.scene.time.now);
     if (dodgeProgress !== undefined) {
       const frame = dodgeFrame(this.facingFrame, dodgeProgress);
-      const texture = this.sprite.scene.textures.get(textures.characterEDodge);
-      if (!texture.has(frame.key)) texture.add(frame.key, 0, frame.x, frame.y, frame.width, frame.height);
-      this.sprite.setTexture(textures.characterEDodge, frame.key).setScale(0.32).setFlipX(frame.flip)
-        .setOrigin(frame.originX, frame.originY).setY(y + footOffset - 6 * frame.lift);
+      if (shion) {
+        this.showFrame(shionTextures.dodge, Number(frame.key), shionActionLayout, frame.flip);
+      } else {
+        const texture = this.sprite.scene.textures.get(textures.characterEDodge);
+        if (!texture.has(frame.key)) texture.add(frame.key, 0, frame.x, frame.y, frame.width, frame.height);
+        this.sprite.setTexture(textures.characterEDodge, frame.key).setScale(0.32).setFlipX(frame.flip)
+          .setOrigin(frame.originX, frame.originY);
+      }
+      this.sprite.setY(y + footOffset - 6 * frame.lift);
       this.shadow.setScale(1.1 - 0.2 * frame.lift, 0.85).setAlpha(1 - 0.35 * frame.lift);
       this.hand = undefined;
       return;
@@ -121,7 +140,7 @@ export class PlaceholderPlayer {
     const lift = this.cycle.lift;
     this.shadow.setScale(1 - 0.12 * lift, 1 - 0.18 * lift).setAlpha(1 - 0.24 * lift);
     const direction = pose?.direction ?? this.facingFrame;
-    if (pose?.dash && (direction === 0 || direction === 4)) {
+    if (!shion && pose?.dash && (direction === 0 || direction === 4)) {
       // 双手握剑。两格的脚底支点和拳心均取自原始透明图。
       const thrust = pose.column === 1;
       const key = thrust ? "thrust" : "draw";
@@ -137,27 +156,34 @@ export class PlaceholderPlayer {
     }
     if (pose) {
       const frame = attackFrame(direction, pose.column);
-      const sheet = frame.vertical ? textures.characterEVerticalAttack : textures.characterEAttack;
-      const texture = this.sprite.scene.textures.get(sheet);
-      const key = String(frame.key);
-      if (!texture.has(key)) texture.add(key, 0, frame.x, frame.y, frame.width, frame.height);
-      this.sprite.setTexture(sheet, key).setScale(frame.scale).setFlipX(frame.flip)
-        .setOrigin(frame.originX, frame.originY)
-        .setPosition(x + aim.x * pose.forward + (pose.shift?.x ?? 0),
-          y + footOffset + aim.y * pose.forward - pose.lift + (pose.shift?.y ?? 0));
-      this.hand = frame.hand;
+      if (shion) {
+        this.showFrame(frame.vertical ? shionTextures.verticalAttack : shionTextures.attack, frame.key, shionActionLayout, frame.flip);
+        this.hand = shionAttackGrip(frame.vertical, frame.key);
+      } else {
+        const sheet = frame.vertical ? textures.characterEVerticalAttack : textures.characterEAttack;
+        const texture = this.sprite.scene.textures.get(sheet);
+        const key = String(frame.key);
+        if (!texture.has(key)) texture.add(key, 0, frame.x, frame.y, frame.width, frame.height);
+        this.sprite.setTexture(sheet, key).setScale(frame.scale).setFlipX(frame.flip)
+          .setOrigin(frame.originX, frame.originY);
+        this.hand = frame.hand;
+      }
+      this.sprite.setPosition(x + aim.x * pose.forward + (pose.shift?.x ?? 0),
+        y + footOffset + aim.y * pose.forward - pose.lift + (pose.shift?.y ?? 0));
       this.shadow.setScale(1.2, 1).setAlpha(1 - pose.lift / 25);
       return;
     }
     if (step === undefined) {
-      this.showFrame(textures.characterEIdle8, direction, idle8, false);
-      this.hand = characterEHand(direction);
+      this.showFrame(shion ? shionTextures.idle : textures.characterEIdle8, direction, idle8, false);
+      this.hand = shion ? shionIdleGrip(direction) : characterEHand(direction);
       return;
     }
 
     const row = characterERunRows[direction];
-    this.showFrame(textures.characterERun, row * characterERunFrameCount + step, run, direction >= 3 && direction <= 5);
-    this.hand = characterEHand(direction, step);
+    const frame = row * characterERunFrameCount + step;
+    const flip = direction >= 3 && direction <= 5;
+    this.showFrame(shion ? shionTextures.run : textures.characterERun, frame, shion ? shionActionLayout : run, flip);
+    this.hand = shion ? shionRunGrip(frame, flip) : characterEHand(direction, step);
   }
 
   knockBack(aim: Point) {
@@ -191,13 +217,19 @@ export class PlaceholderPlayer {
 
   showHit(pose: HitPose) {
     const { x, y } = this.position;
-    const frame = hitFrame(pose.frame, pose.column);
-    const sheet = textures.characterEHurt;
-    const texture = this.sprite.scene.textures.get(sheet);
-    if (!texture.has(frame.key)) texture.add(frame.key, 0, frame.x, frame.y, frame.width, frame.height);
-    this.sprite.setTexture(sheet, frame.key).setFlipX(frame.flip).setScale(0.293)
-      .setOrigin(frame.originX, frame.originY).setPosition(x + pose.dx, y + footOffset + pose.dy);
-    this.hand = frame.hand;
+    if (this.character === "shion") {
+      this.showFrame(shionTextures.idle, pose.frame, idle8, false);
+      this.hand = shionIdleGrip(pose.frame);
+    } else {
+      const frame = hitFrame(pose.frame, pose.column);
+      const sheet = textures.characterEHurt;
+      const texture = this.sprite.scene.textures.get(sheet);
+      if (!texture.has(frame.key)) texture.add(frame.key, 0, frame.x, frame.y, frame.width, frame.height);
+      this.sprite.setTexture(sheet, frame.key).setFlipX(frame.flip).setScale(0.293)
+        .setOrigin(frame.originX, frame.originY);
+      this.hand = frame.hand;
+    }
+    this.sprite.setPosition(x + pose.dx, y + footOffset + pose.dy);
     this.shadow.setScale(1 + pose.landing * 0.1, 1 - pose.weight * 0.16).setAlpha(1 - pose.weight * 0.16);
   }
 

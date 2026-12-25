@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { skills } from "../../src/config/build";
-import { skillPose } from "../../src/player/SkillPose";
+import { skillPose, waveHeight, waveLaunchDistance } from "../../src/player/SkillPose";
+import { shionActionLayout, shionAttackGrip } from "../../src/player/ShionFrames";
+import { swordGeometry } from "../../src/weapons/SwordGeometry";
 import type { SkillController } from "../../src/skills/SkillController";
 
 const right = { x: 1, y: 0 };
-function motion(id: "dash" | "spin" | "wave", time: number, aim = right) {
+function motion(id: "dash" | "spin" | "wave", time: number, aim = right, character: Parameters<typeof skillPose>[3] = "rin") {
   const cast: NonNullable<SkillController["cast"]> = {
     id, time, aim, level: 0, origin: { x: 0, y: 0 }, fired: false, instance: 1, seen: new Set(),
   };
-  return skillPose(cast, aim, Infinity);
+  return skillPose(cast, aim, Infinity, character);
 }
 
 describe("角色 E 主动技能动作", () => {
@@ -53,4 +55,18 @@ describe("角色 E 主动技能动作", () => {
       expect(motion("wave", wind, aim)).toMatchObject({ blade: aim, pose: { direction: i, column: 1 } });
     }
   });
+});
+
+it("aligns Shion's crescent launch to her own sword grip and aim", () => {
+  const [wind] = skills.wave.timing;
+  const pose = motion("wave", wind, right, "shion")!.pose;
+  const grip = shionAttackGrip(false, 1);
+  const { size, displaySize, footX, footY } = shionActionLayout;
+  const swordReach = (swordGeometry.tip - swordGeometry.grip) * swordGeometry.width;
+
+  expect(pose.shift!.y + (grip.y - footY) * displaySize / size + waveHeight + 8 - pose.lift).toBeCloseTo(0);
+  expect(waveLaunchDistance(right, "shion")).toBeCloseTo(
+    pose.forward + (grip.x - footX) * displaySize / size + swordReach,
+  );
+  expect(waveLaunchDistance(right, "shion")).not.toBeCloseTo(waveLaunchDistance(right));
 });

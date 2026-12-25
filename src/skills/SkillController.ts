@@ -44,6 +44,7 @@ export class SkillController {
   enableRangeDebug() { this.areas = []; }
   bolts: Bolt[] = [];
   blocked = (_point: Point) => false;
+  waveLaunch: (aim: Point) => number = waveLaunchDistance;
   constructor(
     readonly run: RunState,
     private readonly damage: DamageResolver,
@@ -167,7 +168,7 @@ export class SkillController {
           }
         } else if (c.id === "wave" && !c.fired) {
           // 从物理中心扫到剑尖的地面投影，首段也要检查墙和贴身目标。
-          const launch = waveLaunchDistance(c.aim);
+          const launch = this.waveLaunch(c.aim);
           this.bolts.push({ cast: c, origin: { ...origin }, position: { ...origin }, distance: 0, launch });
           c.justFired = true;
           c.fired = true;

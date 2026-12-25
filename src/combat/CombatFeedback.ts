@@ -83,7 +83,7 @@ export class CombatFeedback {
     const pose = attack && attackPose(comboIndex, elapsed, attack.activeStart, attack.activeEnd, attack.totalDuration, facing);
     const dodgeProgress = combat.dodgeDirection ? elapsed / combatConfig.dodgeDuration : undefined;
     const age = this.effects.advance(dt, combat);
-    const motion = skillPose(combat.skills.cast, combat.skills.lastAim, age);
+    const motion = skillPose(combat.skills.cast, combat.skills.lastAim, age, player.character);
     const blade = motion?.blade ?? facing;
     player.syncVisual(blade, motion?.pose ?? pose, dodgeProgress);
     if ((comboIndex === 1 && pose?.column === 1) || (motion?.pose.dash && motion.pose.column === 1)) {
