@@ -68,7 +68,6 @@ export class StoryScene extends Phaser.Scene {
     this.soundtrack = new StoryAudio(this);
     if (ending) {
       this.ending = new RooftopEpilogue(this, this.finishChapter);
-      this.cameras.main.fadeIn(440, 255, 253, 244);
       this.soundtrack.open(0.36);
       this.input.keyboard?.on("keydown-ESC", this.finishChapter)
         .on("keydown-T", this.retry).on("keydown-M", this.menu);
@@ -178,7 +177,11 @@ export class StoryScene extends Phaser.Scene {
       case "connect": {
         const noticeMs = this.soundtrack.notify();
         this.schoolMusic?.notice(this, noticeMs);
-        this.dialogue.connect(this.playNext);
+        const showTerminal = () => {
+          if (!this.ending?.complete) this.dialogue.connect(this.playNext);
+        };
+        if (event.leadInMs) this.time.delayedCall(event.leadInMs, showTerminal);
+        else showTerminal();
         break;
       }
       case "end":

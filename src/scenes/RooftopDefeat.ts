@@ -1,11 +1,11 @@
 import Phaser from "phaser";
 import type { Point } from "../core/contracts";
-import { rooftopDefeat } from "../story/chapterOne";
+import { rooftopDefeat, rooftopWhiteout } from "../story/chapterOne";
 
 const { freezeMs, durationMs } = rooftopDefeat;
 const unit = (v: number) => Phaser.Math.Clamp(v, 0, 1);
 const smooth = (v: number) => Phaser.Math.Easing.Sine.InOut(unit(v));
-const white = 0xfffdf4;
+const white = rooftopWhiteout.color;
 
 // 在最后一次绘制的翼膜上采样。像素和从该处飞起的星尘共用同一消散时刻。
 function disintegrate(skin: Phaser.Textures.CanvasTexture, body: Phaser.GameObjects.Image) {
