@@ -3,7 +3,7 @@ import thresholdArt from "../../art/reference/rooftop-intro/01-rooftop-threshold
 import plazaArt from "../../art/reference/rooftop-intro/02-cloud-plaza.png";
 import surfacingArt from "../../art/reference/rooftop-intro/03-ray-surfacing.png";
 import revealArt from "../../art/reference/rooftop-intro/04-sky-ray-reveal.png";
-import overheadArt from "../../art/reference/rooftop-intro/05-rooftop-battle-view.png";
+import { preloadRoof } from "./RooftopBattleScene";
 import { rooftopIntro } from "../story/chapterOne";
 import { StoryAudio } from "../story/StoryAudio";
 import { button, label, palette } from "../ui/academyWidgets";
@@ -11,14 +11,14 @@ import type { FloatingSchoolArrival } from "./FloatingSchoolScene";
 import { sceneKeys } from "./sceneKeys";
 
 const frames = {
-  threshold: thresholdArt, plaza: plazaArt, surfacing: surfacingArt, reveal: revealArt, overhead: overheadArt,
+  threshold: thresholdArt, plaza: plazaArt, surfacing: surfacingArt, reveal: revealArt,
 };
 const frameKey = (image: keyof typeof frames) => `rooftop-intro-${image}`;
 const mistKey = "rooftop-intro-mist";
 const { durationMs, titleAtMs, shots } = rooftopIntro;
 
 type RooftopReturn = Pick<FloatingSchoolArrival, "run" | "stableReturn">;
-type Phase = "playing" | "complete" | "leaving";
+type Phase = "playing" | "leaving";
 
 export class RooftopIntroScene extends Phaser.Scene {
   private arrival!: RooftopReturn;
@@ -49,6 +49,7 @@ export class RooftopIntroScene extends Phaser.Scene {
       if (!this.textures.exists(key)) this.load.image(key, frames[image]);
     }
     StoryAudio.preloadAir(this);
+    preloadRoof(this);
   }
 
   create(): void {
@@ -73,9 +74,9 @@ export class RooftopIntroScene extends Phaser.Scene {
     this.skipButton = button(this, width - 104, 51, 144, "跳过  [Esc]", this.finish);
     this.soundtrack = new StoryAudio(this);
     this.soundtrack.open(0.42);
-    this.input.keyboard?.on("keydown-ESC", this.onSkip, this).on("keydown-ENTER", this.onReturn, this);
+    this.input.keyboard?.on("keydown-ESC", this.onSkip, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.input.keyboard?.off("keydown-ESC", this.onSkip, this).off("keydown-ENTER", this.onReturn, this);
+      this.input.keyboard?.off("keydown-ESC", this.onSkip, this);
       this.soundtrack.destroy();
     });
 
@@ -132,28 +133,14 @@ export class RooftopIntroScene extends Phaser.Scene {
 
   private readonly finish = (): void => {
     if (this.phase !== "playing") return;
-    this.phase = "complete";
+    this.phase = "leaving";
     this.drawFrame(durationMs);
     this.skipButton.destroy();
     this.soundtrack.closeAir(240);
-    const { width, height } = this.scale.gameSize;
-    button(this, width - 143, height - 85, 204, "返回稳定区  [Enter]", this.returnToStable, true);
+    this.time.delayedCall(520, () => this.scene.start(sceneKeys.rooftopBattle, this.arrival));
   };
 
   private onSkip(event: KeyboardEvent): void {
     if (!event.repeat) this.finish();
   }
-
-  private onReturn(event: KeyboardEvent): void {
-    if (!event.repeat) this.returnToStable();
-  }
-
-  private readonly returnToStable = (): void => {
-    if (this.phase !== "complete") return;
-    this.phase = "leaving";
-    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      this.scene.start(sceneKeys.floatingSchool, { ...this.arrival, stage: "stable", stableShopClosed: true });
-    });
-    this.cameras.main.fadeOut(250, 28, 26, 57);
-  };
 }

@@ -147,4 +147,10 @@
 
 [SchoolMusic.ts](../src/core/SchoolMusic.ts) 管理一轮教学楼调查的音乐实例和相对增益。教学楼入口、三张战斗地图、稳定区和通讯在转场时交接同一个实例，保留播放位置。通讯提示期间的短暂降音按音效实际时长计算。音乐跟随教学楼暂停和继续，出勤失败后淡出，重开或返回主菜单时释放。增益以战斗音量为基准，并受全局音量滑块控制。
 
-登顶时淡出教学楼配乐并启动 [RooftopIntroScene.ts](../src/scenes/RooftopIntroScene.ts)。演出按需加载五张关键帧，使用[章节数据](../src/story/chapterOne.ts)的毫秒时序切换画面。自然播放结束和跳过共用俯视镜头与返回按钮。返回稳定区时传回同一份 `RunState` 和登顶位置，保留已关店状态与天台入口。演出场景关闭时释放环境声并注销输入监听。
+登顶时淡出教学楼配乐并启动 [RooftopIntroScene.ts](../src/scenes/RooftopIntroScene.ts)。演出按需加载四张关键帧，使用[章节数据](../src/story/chapterOne.ts)的毫秒时序切换画面。自然播放结束和跳过共用仰视展翼镜头，题字定格后直接进入 [RooftopBattleScene](../src/scenes/RooftopBattleScene.ts)。演出场景关闭时释放环境声并注销输入监听。
+
+### 天台战
+
+- 登顶时的 `RunState` 留作重试起点，`startBossAttempt()` 复制战斗属性来源、剩余计时、技能槽、生命、护盾和金币，每次挑战独立结算。场景退出时销毁战斗音乐、输入监听和动态贴图。
+- [SkyRay](../src/enemies/SkyRay.ts) 管理招式、计时和受击。躯干采样点共用一个目标 ID，普攻与技能沿用 `DamageResolver` 去重。光柱期间撤下受击目标。震退调用 `CombatController.stagger(aim, true)` 打断动作，由场景沿地面半径推开玩家，不产生扣血事件。普通受击沿用原先的无敌帧判定。
+- [Rooftop](../src/levels/Rooftop.ts) 在圆形地面与俯视图之间换算坐标，内圈屏障、护栏、攻击预警与潮汐判定共用投影。[SkyRayView](../src/enemies/SkyRayView.ts) 按招式进度绘制动作，不参与结算。时间使用秒，距离使用设计像素，角度使用弧度。

@@ -18,8 +18,8 @@ export class CombatController {
   private stunRemaining = 0;
   get stunned() { return this.stunRemaining > 0; }
 
-  stagger(aim: Point) {
-    if (this.isInvulnerable || this.stunned) return false;
+  stagger(aim: Point, force = false) {
+    if (!force && (this.isInvulnerable || this.stunned)) return false;
     this.dodge.direction = undefined;
     this.skills.cast = undefined;
     this.changeAttack(0, aim);

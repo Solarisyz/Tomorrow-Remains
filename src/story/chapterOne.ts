@@ -69,7 +69,7 @@ export const stableNodeComms: readonly StoryEvent[] = [
   { type: "background", image: "stableNode", transition: "fadeIn" },
   { type: "connect" },
   { type: "line", line: { kind: "comms", speaker: "maho", text: "凛！终于联系上你了。那边情况怎么样？" } },
-  { type: "line", line: { kind: "comms", speaker: "rin", text: "教学楼的三处读数都记下了，我已经到稳定区啦。一路上嘛，轻轻松松！" } },
+  { type: "line", line: { kind: "comms", speaker: "rin", text: "教学楼的三处读数都记下了，我已经到稳定区啦。轻轻松松！" } },
   { type: "line", line: { kind: "comms", speaker: "maho", text: "做得漂亮，凛。返航坐标也同步好了。" } },
   { type: "line", line: { kind: "comms", speaker: "maho", text: "等等……前方探测到异常以太源。这个方向是……天台？" } },
   { type: "line", line: { kind: "comms", speaker: "maho", text: "凛，上去以后一定要小心。要是信号再增强，就立刻撤回来。" } },
@@ -79,14 +79,13 @@ export const stableNodeComms: readonly StoryEvent[] = [
 
 // 起始时间以毫秒计，缩放相对铺满画布的尺寸，垂直偏移以设计像素计。
 export const rooftopIntro = {
-  durationMs: 11200,
-  titleAtMs: 10600,
+  durationMs: 9400,
+  titleAtMs: 8800,
   bossName: "巡空鳐",
   shots: [
     { image: "threshold", startMs: 0, zoom: [1.03, 1.12], offsetY: [0, 21] },
     { image: "plaza", startMs: 1600, zoom: [1, 1.045], offsetY: [0, 4] },
     { image: "surfacing", startMs: 3700, zoom: [1.08, 1.14], offsetY: [-20, 26] },
     { image: "reveal", startMs: 6500, zoom: [1.08, 1], offsetY: [10, 0] },
-    { image: "overhead", startMs: 9400, zoom: [1, 1], offsetY: [0, 0] },
   ],
 } as const;

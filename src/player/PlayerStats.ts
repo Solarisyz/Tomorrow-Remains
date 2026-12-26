@@ -37,6 +37,11 @@ export class PlayerStats {
     this.snapshot = Object.freeze(this.calculate());
   }
 
+  copyFrom(other: PlayerStats) {
+    this.sources = structuredClone(other.sources);
+    this.snapshot = Object.freeze(this.calculate());
+  }
+
   remaining(id: string) {
     return this.sources.get(id)?.seconds ?? 0;
   }

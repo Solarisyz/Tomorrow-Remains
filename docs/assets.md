@@ -115,7 +115,7 @@
 | [floating-school-lab.png](../src/assets/levels/floating-school-lab.png) | 晶化地面、稳定节点及通往上层的裂口 |
 | [school-prism-guard-views.png](../src/assets/levels/school-prism-guard-views.png) | 2172 × 724 RGBA PNG，棱镜卫士正面、朝左侧面与背面。朝右镜像侧面，帧裁切、脚底支点和缩放见 [assets.ts](../src/core/assets.ts) |
 | [solace.mp3](../src/assets/audio/battle/solace.mp3)，`school-solace` | Scott Buckley 作曲的[《Solace》](https://www.scottbuckley.com.au/library/solace/)，用户提供的原始 MP3。教学楼入口按需加载，从休息站到通讯及三小关连续播放 |
-| [rapid5.mp3](../src/assets/audio/battle/rapid5.mp3) | PeriTune（むつき醒 / Sei Mutsuki）作曲的[《Rapid5》](https://peritune.com/blog/2021/03/15/rapid5/)，用户提供的原始 MP3。已归档，计划用于天台 Boss 正式开战 |
+| [rapid5.mp3](../src/assets/audio/battle/rapid5.mp3) | PeriTune（むつき醒 / Sei Mutsuki）作曲的[《Rapid5》](https://peritune.com/blog/2021/03/15/rapid5/)，用户提供的原始 MP3。天台战开始时循环播放，暂停时同步暂停 |
 
 两首音乐均按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans) 署名，音源文件沿用用户提供的版本。发行时记录曲名、作者、来源及许可链接，后续剪接或制作循环版时注明修改。PeriTune 对该曲发布日期的许可说明见[利用条款](https://peritune.com/about/)。
 
@@ -150,6 +150,18 @@
 > Use the three supplied images as exact design and pose references for the same Prism Guard. Image 1 front, image 2 left-facing side, image 3 back. Produce one horizontal three-panel sprite atlas on genuinely transparent alpha, no panels/lines/text, measured uniform full figure height and consistent baseline, generous gutters with each full figure contained in its own third. Left third front, centre third exact profile facing left, right third back. Reproduce faithfully the angular pearl white floating plates, three-part broken halo, amber faceted chest core, vertically held paired oval crystal shields and pointed leg plates. Keep the strong amber backlighting in the spaces between pieces, and preserve the clean anime linework and restrained shading. Clear every background and ground shadow and retain transparent space in the gaps between pieces. No base, shader halo, border, gray field, checkerboard pattern, contact shadow, props, labels or characters besides the three views of this exact guard.
 
 ## 第一章 Boss 巡空鳐
+
+### 天台战运行素材
+
+- [空场底图](../src/assets/sky-ray/rooftop.png)为 1672 × 941 PNG，由 OpenAI 内置 ImageGen 从[俯视定格](../art/reference/rooftop-intro/05-rooftop-battle-view.png)移除人物、巡空鳐和投影。按 Demo 占位素材管理，投递前复核。
+- [巡空鳐活动原画](../src/assets/sky-ray/RayArt.ts)由 Codex 参照项目内的巡空鳐正面和俯视设定编写，以 Canvas 路径绘制翼膜、躯干、触须与两套带拖尾的晶羽。游动、转身、单翼高抬、横扫、收放翼、掠击、归心、变色及光点消散由 [SkyRayView](../src/enemies/SkyRayView.ts) 驱动，阴影共用本体轮廓。地面预警与掠击留下的金焰由 Phaser 绘制，无第三方贴图。
+- [转阶段光柱](../src/assets/sky-ray/PillarArt.ts)由 Codex 使用 Canvas 按天台内圈投影绘制。后壁与前壁之间合成实时虚化的巡空鳐，光环、光丝与柱底辉光由落光进度驱动，无外部素材。
+
+空场底图生成提示词如下。
+
+> Edit target: supplied rooftop battle view. Precise object removal for a 16:9 game background plate. Remove ONLY the blue flying manta with all its tendrils, its cast shadow, the small girl and her shadow. Seamlessly restore the pale tile grid and thin continuous gold inlaid rings and centerline beneath them. Keep exactly the existing framing, scale, perspective, three concentric gold rings, sky, clouds, lighting, railing, gate, floating buildings and composition. No creatures, people, new motifs, text, HUD, or effects. Output the empty arena at original aspect ratio, full bleed.
+
+### 造型参考
 
 三张 PNG 由 OpenAI 内置 ImageGen 根据[巡空鳐设定与出场](design/晴空彼侧_世界观设计.md#75-巡空鳐sky-ray)生成，供造型与出场构图评审。A 版人物外观参考项目内的[朝雾凛立绘预览](../art/reference/character%20portrait/A-preview.png)。[生成提示](../art/reference/monsters/m5/Prompts.md)
 
@@ -207,9 +219,9 @@
 | [01-rooftop-threshold.png](../art/reference/rooftop-intro/01-rooftop-threshold.png) | 凛跨过门槛 |
 | [02-cloud-plaza.png](../art/reference/rooftop-intro/02-cloud-plaza.png) | 展翼前的空旷云上广场 |
 | [03-ray-surfacing.png](../art/reference/rooftop-intro/03-ray-surfacing.png) | 巡空鳐露出翼尖 |
-| [04-sky-ray-reveal.png](../art/reference/rooftop-intro/04-sky-ray-reveal.png) | 巡空鳐完全展翼，用户参考原图 |
-| [05-rooftop-battle-view.png](../art/reference/rooftop-intro/05-rooftop-battle-view.png) | 登场演出的俯视定格及后续战斗的站位参考 |
-| [preview.html](../art/reference/rooftop-intro/preview.html) | 在浏览器离线播放五镜预演，静音 |
+| [04-sky-ray-reveal.png](../art/reference/rooftop-intro/04-sky-ray-reveal.png) | 仰视巡空鳐完全展翼，登场演出定格在此。用户参考原图 |
+| [05-rooftop-battle-view.png](../art/reference/rooftop-intro/05-rooftop-battle-view.png) | 仅归档为站位参考和空场底图的生成来源，演出与预演均不加载。B-59 使用内置 ImageGen 缩小巡空鳐和地面投影 |
+| [preview.html](../art/reference/rooftop-intro/preview.html) | 在浏览器离线播放四镜预演，静音 |
 
 ### 图像生成提示词
 
@@ -232,3 +244,7 @@
 `05-rooftop-battle-view.png`
 
 > ONE wide 16:9 fixed-camera top-down (about 65 degrees down, orthographic) 2.5D anime action RPG combat map concept, the SAME rooftop location of input 1 in actual battle perspective, take gameplay camera readability from input 2. Fully visible single huge circular weathered ivory tiled plaza suspended over fluffy cumulus, wearing thin curved metal rails with ivy at outside edge, broken floating school buildings beyond the perimeter. One rectangular service door and short landing at bottom-center of ring behind the entrance, match brass trim and worn concrete; mostly uniform bright warm floor, only thin concentric inlaid concentric circles and a north-south seam as landmarks, open all around with no pillars/planter islands. A SINGLE giant lifted blue-white crystalline manta silhouette based on input 1 hovers above the far north third of floor; depict dorsal top/front view with swept up curling tips, cyan translucent whorls, and short trailing gold wisps, subtle soft shadow beneath clearly readable. Frame Boss wingspan around 37% screen width so the combat floor stays legible, facing lower side of screen, facing the only tiny silver-haired schoolgirl on southern walkable tiles. Safe open walk space north and south of the ring. Same clear sky clouds and sun direction as input 1, hand-painted anime backgrounds; seamless full image, no lettering, no HUD, no health bar, no overlays, no cutaway, no grid lines other than paving.
+
+原图基础上的 B-59 缩放提示词
+
+> Use case: precise-object-edit. Edit the supplied exact wide 16:9 anime rooftop game keyframe. Change only the cyan crystalline manta boss and its cast shadow. Uniformly scale down the entire existing creature (both wings, body and gold tendrils) around its center at x=50%, keeping it hovering in the north half, facing the heroine. Its new total wingtip-to-wingtip width must be 19.5–20.5% of the full frame width, roughly 330–340 pixels at the original 1672-pixel width, or about 50–52% of its current wingspan. This makes the wingspan just 8–12% wider than the SMALLEST inner concentric gold circle directly in front of it (that circle is about 18% of the frame width; do not measure the middle ring). In normalized x coordinates the new left and right wingtips should be around 40% and 60%, respectively. Preserve its exact translucent deep blue lighting, crystalline shape and trailing gold wisps. Scale the old shadow footprint with the creature and fill every area it formerly covered by continuing the existing stone tiles, grout and gold inlay seamlessly. Lock the camera and canvas framing, preserve the floor markings (including all three rings at their original sizes), stone platform, rails, doorway, heroine and her shadow at their exact sizes and positions, and preserve clouds, floating buildings, daylight and color. Keep the whole platform visible as in the input. No new UI or text. Output one image of the revised full keyframe.

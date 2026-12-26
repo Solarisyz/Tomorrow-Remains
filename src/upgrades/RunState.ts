@@ -56,6 +56,22 @@ export class RunState {
     return run;
   }
 
+  // 登顶存档保持只读，每次挑战都从同一份构筑和剩余计时开始。
+  startBossAttempt() {
+    const attempt = new RunState();
+    attempt.phase = "boss";
+    attempt.stage = this.stage;
+    attempt.choices = [];
+    attempt.stats.copyFrom(this.stats);
+    const { max, current } = this.hp.state;
+    attempt.hp.resize(max, max);
+    attempt.hp.takeDamage({ amount: max - current });
+    attempt.gold = this.gold;
+    attempt.shield = this.shield;
+    this.slots.forEach((slot, i) => { attempt.slots[i] = slot && { ...slot }; });
+    return attempt;
+  }
+
   receiveDamage(resolver: DamageResolver, damage: number, sourceId: string) {
     const { def, reduction } = this.stats.value;
     const defense = { def, reduction, shield: this.shield };
