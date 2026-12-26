@@ -154,7 +154,7 @@
 ### 天台战运行素材
 
 - [空场底图](../src/assets/sky-ray/rooftop.png)为 1672 × 941 PNG，由 OpenAI 内置 ImageGen 从[俯视定格](../art/reference/rooftop-intro/05-rooftop-battle-view.png)移除人物、巡空鳐和投影。按 Demo 占位素材管理，投递前复核。
-- [巡空鳐活动原画](../src/assets/sky-ray/RayArt.ts)由 Codex 参照项目内的巡空鳐正面和俯视设定编写，以 Canvas 路径绘制翼膜、躯干、触须与两套带拖尾的晶羽。游动、转身、单翼高抬、横扫、收放翼、掠击、归心、变色及光点消散由 [SkyRayView](../src/enemies/SkyRayView.ts) 驱动，阴影共用本体轮廓。地面预警与掠击留下的金焰由 Phaser 绘制，无第三方贴图。
+- [巡空鳐活动原画](../src/assets/sky-ray/RayArt.ts)由 Codex 参照项目内的巡空鳐正面和俯视设定编写，以 Canvas 路径绘制翼膜、躯干、触须与两套带拖尾的晶羽。游动、转身、单翼高抬、横扫、收放翼、掠击、归心、变色由 [SkyRayView](../src/enemies/SkyRayView.ts) 驱动，阴影共用本体轮廓。地面预警与掠击留下的金焰由 Phaser 绘制，无第三方贴图。
 - [转阶段光柱](../src/assets/sky-ray/PillarArt.ts)由 Codex 使用 Canvas 按天台内圈投影绘制。后壁与前壁之间合成实时虚化的巡空鳐，光环、光丝与柱底辉光由落光进度驱动，无外部素材。
 
 空场底图生成提示词如下。
@@ -200,7 +200,7 @@
 
 | 文件 | 处理和用途 |
 |---|---|
-| [opening-air.mp3](../src/assets/audio/story/opening-air.mp3) | 提升原始环境声电平并交叉淡化首尾，在序幕开场和天台登场期间低音量循环 |
+| [opening-air.mp3](../src/assets/audio/story/opening-air.mp3) | 提升原始环境声电平并交叉淡化首尾，在序幕开场、天台登场和战后演出期间低音量循环 |
 | [school-bell.mp3](../src/assets/audio/story/school-bell.mp3) | 明亮的校园广播下课铃，保留两组铃声及回响，在学园全景显现时播放一次 |
 | [campus-afternoon.mp3](../src/assets/audio/story/campus-afternoon.mp3) | KK 作曲的[《昼下がり気分》](https://opentracks.com/en/bgm/detail/4695)，用户提供的 44.1 kHz 立体声 MP3。保留原音频，移除文件内嵌封面。铃声过后淡入，循环播放至序幕结束。使用条件见 [OpenTracks 音频素材许可](https://opentracks.com/en/help/articles/license/) |
 | [phone-notice.mp3](../src/assets/audio/story/phone-notice.mp3) | 真帆发来通讯时播放一次，跟随通讯窗口亮起 |
@@ -208,6 +208,12 @@
 修边提示词原文
 
 > Edit the supplied PNG in place visually as a faithful transparent game portrait cleanup. Clean only the thin cyan and white fringe and stray speckles around the outer hair silhouette and the transparent gaps between curls. Restore clean antialiased translucent edges, retaining fine individual locks. Keep the same framing, face, glasses, open smile, V-sign hand, pose, costume, colors, and exact drawing proportions throughout the solid interior, with the original position on the canvas. Output this one portrait with a genuinely transparent alpha background, without text or a frame.
+
+## 第一章战后演出
+
+- [击败演出](../src/scenes/RooftopDefeat.ts)从巡空鳐实际翼膜采样光点。
+- [发现证件](../src/assets/rooftop-ending/notice.png)、[拾起证件](../src/assets/rooftop-ending/pickup.png)、[低头](../src/assets/rooftop-ending/answer.png)、[抬头](../src/assets/rooftop-ending/return.png)均为 1672 × 941 PNG。图片在登场时预载，资源键为 `rooftop-ending-` 加文件主名。拾起镜头的标题与姓名由游戏排版。
+- 四张图片由 OpenAI 内置 ImageGen 参考项目登场原画和凛的立绘生成，按 Demo 占位素材管理，投递前复核许可与署名。[参考图与生成提示](../src/assets/rooftop-ending/Prompts.md)
 
 ## 稳定节点与巡空鳐登场
 

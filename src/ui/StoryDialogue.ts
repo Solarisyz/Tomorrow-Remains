@@ -12,6 +12,9 @@ const styles = {
 export class StoryDialogue {
   private readonly narration: Phaser.GameObjects.Container;
   private readonly roomShade: Phaser.GameObjects.Rectangle;
+  private readonly panelShadow: Phaser.GameObjects.Rectangle;
+  private readonly panelBack: Phaser.GameObjects.Rectangle;
+  private readonly separator: Phaser.GameObjects.Rectangle;
   private readonly panel: Phaser.GameObjects.Container;
   private readonly rin: Phaser.GameObjects.Image;
   private readonly terminal: Phaser.GameObjects.Container;
@@ -56,16 +59,16 @@ export class StoryDialogue {
       receiver, maho, receiverHead, receiverLight, receiverTitle,
     ]).setVisible(false);
 
-    const shadow = scene.add.rectangle(640, 594, 1120, 148, palette.ink, 0.20);
-    const card = scene.add.rectangle(640, 588, 1120, 148, palette.light, 0.97)
+    this.panelShadow = scene.add.rectangle(640, 594, 1120, 148, palette.ink, 0.20);
+    this.panelBack = scene.add.rectangle(640, 588, 1120, 148, palette.light, 0.97)
       .setStrokeStyle(1, 0xb2d9e6);
     this.accent = scene.add.rectangle(83, 588, 6, 148, palette.sky);
-    const separator = scene.add.rectangle(640, 568, 1054, 1, 0xc3dbe6);
+    this.separator = scene.add.rectangle(640, 568, 1054, 1, 0xc3dbe6);
     this.speaker = label(scene, 113, 534, "", 22, "#173852", true);
-    this.nameBar = scene.add.container(0, 0, [separator, this.speaker]).setVisible(false);
+    this.nameBar = scene.add.container(0, 0, [this.separator, this.speaker]).setVisible(false);
     this.body = label(scene, 113, 587, "", 26, "#173852");
     this.panel = scene.add.container(0, 0, [
-      shadow, card, this.accent, this.nameBar, this.body,
+      this.panelShadow, this.panelBack, this.accent, this.nameBar, this.body,
     ]).setVisible(false);
 
     const controlPlate = scene.add.rectangle(1088, 686, 224, 31, 0x112c47, 0.88)
@@ -74,7 +77,7 @@ export class StoryDialogue {
     this.controls = scene.add.container(0, 0, [controlPlate, this.hint]).setVisible(false);
   }
 
-  show(line: StoryLine): string {
+  show(line: StoryLine, compact = false): string {
     let subtitle = line.text;
     if (line.kind === "narration") {
       this.roomShade.setVisible(false);
@@ -91,10 +94,17 @@ export class StoryDialogue {
       const isThought = line.kind === "thought";
       subtitle = isThought ? `（${line.text}）` : `「${line.text}」`;
       this.rin.setVisible(!this.overMap).setTint(line.speaker === "rin" ? 0xffffff : 0xedf3fa);
-      this.speaker.setText(speakers[line.speaker]);
+      // 紧凑布局给画面下方的道具留出空间。
+      const height = compact ? 76 : 148;
+      const centerY = compact ? 630 : 588;
+      this.panelShadow.setY(centerY + 6).setSize(1120, height);
+      this.panelBack.setY(centerY).setSize(1120, height);
+      this.accent.setY(centerY).setSize(6, height).setFillStyle(style.accent);
+      this.separator.setY(compact ? 622 : 568);
+      this.speaker.setY(compact ? 600 : 534).setFontSize(compact ? 17 : 22).setText(speakers[line.speaker]);
       this.nameBar.setVisible(!isThought);
-      this.accent.setFillStyle(style.accent);
-      this.body.setY(isThought ? 573 : 587).setColor(style.color);
+      const bodyY = compact ? (isThought ? 614 : 630) : (isThought ? 573 : 587);
+      this.body.setY(bodyY).setFontSize(compact ? 23 : 26).setColor(style.color);
       this.panel.setVisible(true);
       this.activeText = this.body;
     }

@@ -15,15 +15,19 @@ import { SkyRay } from "../enemies/SkyRay";
 import { SkyRayView } from "../enemies/SkyRayView";
 import { constrain, floorPoint, polar } from "../levels/Rooftop";
 import { PlaceholderPlayer } from "../player/PlaceholderPlayer";
-import { rooftopIntro } from "../story/chapterOne";
+import { rooftopDefeat, rooftopIntro } from "../story/chapterOne";
 import { button, label, palette } from "../ui/academyWidgets";
 import { RunState } from "../upgrades/RunState";
 import { WeaponMount } from "../weapons/WeaponMount";
 import type { FloatingSchoolArrival } from "./FloatingSchoolScene";
+import { RooftopDefeat } from "./RooftopDefeat";
+import { preloadEpilogue } from "./RooftopEpilogue";
+import { StoryAudio } from "../story/StoryAudio";
 import { sceneKeys } from "./sceneKeys";
 
 const musicKey = "rooftop-rapid5";
 export function preloadRoof(scene: Phaser.Scene) {
+  preloadEpilogue(scene);
   if (!scene.textures.exists("rooftop-floor")) scene.load.image("rooftop-floor", roofUrl);
   if (!scene.cache.audio.exists(musicKey)) scene.load.audio(musicKey, musicUrl);
 }
@@ -45,6 +49,8 @@ export class RooftopBattleScene extends Phaser.Scene {
   private safeUntil = 0;
   private push?: { start: number; angle: number };
   private music?: Phaser.Sound.BaseSound;
+  private floor!: Phaser.GameObjects.Image;
+  private defeat?: RooftopDefeat;
   private modal?: Phaser.GameObjects.Container;
   private hp!: Phaser.GameObjects.Text;
   private status!: Phaser.GameObjects.Text;
@@ -59,13 +65,16 @@ export class RooftopBattleScene extends Phaser.Scene {
     this.safeUntil = 0;
     this.push = undefined;
     this.modal = undefined;
+    this.defeat = undefined;
   }
 
-  preload() { preloadRoof(this); }
+  preload() {
+    preloadRoof(this);
+  }
 
   create() {
     this.physics.world.resume();
-    this.add.image(640,360,"rooftop-floor").setDisplaySize(1280,720).setDepth(-5);
+    this.floor = this.add.image(640,360,"rooftop-floor").setDisplaySize(1280,720).setDepth(-5);
     this.ray = new SkyRay();
     this.art = new SkyRayView(this, this.ray);
     this.player = new PlaceholderPlayer(this);
@@ -93,6 +102,7 @@ export class RooftopBattleScene extends Phaser.Scene {
       this.music.play();
     }
     this.events.once("shutdown", () => {
+      this.defeat = undefined;
       this.controls.destroy();
       this.input.keyboard?.off("keydown-ESC", this.pauseBattle)
         .off("keydown-M", this.menu).off("keydown-" + restartKey, this.restart);
@@ -102,6 +112,11 @@ export class RooftopBattleScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
+    if (this.phase === "won" && this.defeat?.update(delta)) {
+      this.phase = "leaving";
+      this.scene.start(sceneKeys.story, { ...this.arrival, section: "rooftopEnding" });
+      return;
+    }
     if (this.phase !== "battle" || this.view.hitStop.frozen) return;
     const dt = Math.min(combatConfig.maxDelta, delta / 1000);
     const { combat, player, ray, physics: { world } } = this;
@@ -196,8 +211,19 @@ export class RooftopBattleScene extends Phaser.Scene {
     this.run.phase = "ended";
     this.freeze();
     this.music?.stop();
-    if (won) this.art.dissolve();
-    this.time.delayedCall(won ? 1000 : 400, () => this.dialog(won ? "巡空鳐已消散" : "挑战失败"));
+    if (!won) {
+      this.time.delayedCall(400, () => this.dialog("挑战失败"));
+      return;
+    }
+    const { body, skin } = this.art.finalFrame;
+    // 只留下当前镜头的主体，避免 HUD、伤害数字和技能残影被一起定格。
+    const keep = new Set<Phaser.GameObjects.GameObject>([this.floor, body, this.player.sprite, this.weapon.sprite]);
+    this.cameras.main.ignore(this.children.list.filter(item => !keep.has(item)));
+    this.defeat = new RooftopDefeat(this, this.player.position, body, skin);
+    const air = new StoryAudio(this);
+    air.open(0.52);
+    this.time.delayedCall(rooftopDefeat.durationMs - 450, () => air.closeAir(420));
+    this.events.once("shutdown", () => air.destroy());
   }
 
   private dialog(title: string) {

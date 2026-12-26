@@ -48,7 +48,6 @@ export class RooftopIntroScene extends Phaser.Scene {
       const key = frameKey(image);
       if (!this.textures.exists(key)) this.load.image(key, frames[image]);
     }
-    StoryAudio.preloadAir(this);
     preloadRoof(this);
   }
 

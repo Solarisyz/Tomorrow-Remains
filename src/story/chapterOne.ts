@@ -9,10 +9,11 @@ export type StoryLine =
 
 export type StoryEvent =
   | { type: "background"; image: "opening" | "city" | "clubroom" | "schoolEntrance" | "stableNode"; transition: "fadeIn" | "crossfade" | "fadeThrough"; sound?: "air" | "campus" }
-  | { type: "line"; line: StoryLine }
+  | { type: "line"; line: StoryLine; layout?: "compact" }
   | { type: "hold"; durationMs: number; caption?: string }
   | { type: "connect" }
-  | { type: "end"; destination: "skyGarden" | "gardenBattle" | "floatingSchool" | "stableNode" };
+  | { type: "endingShot"; image: "notice" | "pickup" | "answer" | "return"; durationMs: number }
+  | { type: "end"; destination: "skyGarden" | "gardenBattle" | "floatingSchool" | "stableNode" | "chapterComplete" };
 
 export const chapterOne: readonly StoryEvent[] = [
   { type: "background", image: "opening", transition: "fadeIn", sound: "air" },
@@ -86,3 +87,23 @@ export const rooftopIntro = {
     { image: "reveal", startMs: 6500, zoom: [1.08, 1], offsetY: [10, 0] },
   ],
 } as const;
+
+// 保持最后一击和消散的节奏，白场直接切入发现学生证的近景。
+export const rooftopDefeat = { freezeMs: 320, durationMs: 3150 };
+export const studentCard = {
+  heading: "星见学园 · 学生证",
+  name: "姓名：朝雾凛",
+};
+export const chapterOneTitle = "第一章 · 晴空下的异响　完";
+
+export const rooftopEnding: readonly StoryEvent[] = [
+  { type: "endingShot", image: "notice", durationMs: 1250 },
+  { type: "line", layout: "compact", line: { kind: "dialogue", speaker: "rin", text: "学生证？怎么会掉在这种地方……" } },
+  { type: "endingShot", image: "pickup", durationMs: 2900 },
+  { type: "endingShot", image: "answer", durationMs: 1250 },
+  { type: "connect" },
+  { type: "line", line: { kind: "comms", speaker: "maho", text: "凛？听得到吗？界隙要关闭了。" } },
+  { type: "endingShot", image: "return", durationMs: 850 },
+  { type: "line", line: { kind: "dialogue", speaker: "rin", text: "……嗯，我这就回来。" } },
+  { type: "end", destination: "chapterComplete" },
+];

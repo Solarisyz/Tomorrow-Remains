@@ -231,14 +231,7 @@ export class SkyRayView {
     if (flash) g.lineStyle(5, ivory, 1-p).strokePoints(ring(roof.edge*p));
   }
 
-  dissolve() {
-    this.scene.tweens.add({targets: [this.body, this.shadow], alpha: 0, duration: 560});
-    const at = this.ray.position;
-    for (let i = 0; i < 42; i++) {
-      const to = along(at, i * 2.4, 44 + i*3);
-      const mote = this.scene.add.circle(at.x, at.y-32, 2+i%4, i%2 ? gold : ivory).setDepth(4);
-      this.scene.tweens.add({targets: mote, x: to.x, y: to.y-79, alpha: 0, duration: 620+i*9,
-        onComplete: () => mote.destroy() });
-    }
+  get finalFrame() {
+    return { body: this.body, skin: this.skin };
   }
 }

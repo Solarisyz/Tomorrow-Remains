@@ -154,3 +154,5 @@
 - 登顶时的 `RunState` 留作重试起点，`startBossAttempt()` 复制战斗属性来源、剩余计时、技能槽、生命、护盾和金币，每次挑战独立结算。场景退出时销毁战斗音乐、输入监听和动态贴图。
 - [SkyRay](../src/enemies/SkyRay.ts) 管理招式、计时和受击。躯干采样点共用一个目标 ID，普攻与技能沿用 `DamageResolver` 去重。光柱期间撤下受击目标。震退调用 `CombatController.stagger(aim, true)` 打断动作，由场景沿地面半径推开玩家，不产生扣血事件。普通受击沿用原先的无敌帧判定。
 - [Rooftop](../src/levels/Rooftop.ts) 在圆形地面与俯视图之间换算坐标，内圈屏障、护栏、攻击预警与潮汐判定共用投影。[SkyRayView](../src/enemies/SkyRayView.ts) 按招式进度绘制动作，不参与结算。时间使用秒，距离使用设计像素，角度使用弧度。
+- 胜利时暂停物理和战斗更新，保留登顶时的重试快照。[RooftopDefeat](../src/scenes/RooftopDefeat.ts) 读取最后一帧的本体和动态纹理，按毫秒播放定格和消散，白场时将原始登顶快照传给 `StoryScene` 的 `rooftopEnding` 段落。
+- [RooftopEpilogue](../src/scenes/RooftopEpilogue.ts) 负责近景、证件和章节题字。`StoryScene` 复用原有字幕、通讯和输入，跳过后拦截未结束的演出回调。退出时释放动态纹理、声音和按键监听。
