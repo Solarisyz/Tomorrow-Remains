@@ -12,7 +12,7 @@ export type StoryEvent =
   | { type: "line"; line: StoryLine }
   | { type: "hold"; durationMs: number; caption?: string }
   | { type: "connect" }
-  | { type: "end"; destination: "mission" | "floatingSchool" | "stableNode" };
+  | { type: "end"; destination: "skyGarden" | "gardenBattle" | "floatingSchool" | "stableNode" };
 
 export const chapterOne: readonly StoryEvent[] = [
   { type: "background", image: "opening", transition: "fadeIn", sound: "air" },
@@ -32,24 +32,21 @@ export const chapterOne: readonly StoryEvent[] = [
   { type: "line", line: { kind: "dialogue", speaker: "rin", text: "有额外学分吗？" } },
   { type: "line", line: { kind: "comms", speaker: "maho", text: "双倍。" } },
   { type: "line", line: { kind: "dialogue", speaker: "rin", text: "马上出发！" } },
-  { type: "end", destination: "mission" },
+  { type: "end", destination: "skyGarden" },
 ];
-
-export const mission001 = {
-  id: "001",
-  name: "空中庭院异常调查",
-  issuer: "星见学园",
-  agent: speakers.rin,
-  danger: "E",
-  objective: "调查界隙异常信号",
-  reward: "双倍实践学分",
-} as const;
 
 export const skyGardenDialogue = {
   entry: { kind: "comms", speaker: "maho", text: "返航锚连接正常。前面有几只浮游体，注意安全。" },
   echo: { kind: "dialogue", speaker: "rin", text: "共鸣残响？这里的以太浓度还挺高嘛。" },
   exit: { kind: "dialogue", speaker: "rin", text: "老师，庭院后面什么时候多了一栋楼？" },
 } as const satisfies Record<string, StoryLine>;
+
+export const skyGardenArrival: readonly StoryEvent[] = [
+  { type: "connect" },
+  { type: "line", line: skyGardenDialogue.entry },
+  { type: "line", line: skyGardenDialogue.echo },
+  { type: "end", destination: "gardenBattle" },
+];
 
 export const schoolArrival: readonly StoryEvent[] = [
   { type: "background", image: "schoolEntrance", transition: "fadeIn" },

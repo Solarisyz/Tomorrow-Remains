@@ -24,7 +24,7 @@ export class StoryDialogue {
   private activeText!: Phaser.GameObjects.Text;
   private narrationLines = 0;
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(private readonly scene: Phaser.Scene, private readonly overMap = false) {
     this.narration = scene.add.container(0, 0).setVisible(false);
 
     const { width, height } = scene.scale.gameSize;
@@ -90,7 +90,7 @@ export class StoryDialogue {
       const style = styles[line.kind];
       const isThought = line.kind === "thought";
       subtitle = isThought ? `（${line.text}）` : `「${line.text}」`;
-      this.rin.setVisible(true).setTint(line.speaker === "rin" ? 0xffffff : 0xedf3fa);
+      this.rin.setVisible(!this.overMap).setTint(line.speaker === "rin" ? 0xffffff : 0xedf3fa);
       this.speaker.setText(speakers[line.speaker]);
       this.nameBar.setVisible(!isThought);
       this.accent.setFillStyle(style.accent);
@@ -116,13 +116,12 @@ export class StoryDialogue {
   }
 
   fadeOut(onComplete: () => void): void {
+    const targets = [this.narration, this.panel, this.controls, ...(this.overMap ? [this.roomShade, this.terminal] : [])];
     this.scene.tweens.add({
-      targets: [this.narration, this.panel, this.controls],
+      targets,
       alpha: 0, duration: 220, ease: "Sine.In",
       onComplete: () => {
-        this.narration.setVisible(false).setAlpha(1);
-        this.panel.setVisible(false).setAlpha(1);
-        this.controls.setVisible(false).setAlpha(1);
+        for (const element of targets) element.setVisible(false).setAlpha(1);
         onComplete();
       },
     });

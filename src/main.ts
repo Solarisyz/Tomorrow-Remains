@@ -2,7 +2,6 @@ import Phaser from "phaser";
 import config from "./config/game.json";
 import { BootScene } from "./scenes/BootScene";
 import { MenuScene } from "./scenes/MenuScene";
-import { MissionScene } from "./scenes/MissionScene";
 import { StoryScene } from "./scenes/StoryScene";
 import { SkyGardenScene } from "./scenes/SkyGardenScene";
 import { FloatingSchoolScene } from "./scenes/FloatingSchoolScene";
@@ -27,7 +26,7 @@ export const game = new Phaser.Game({
   fps: { target: 60 },
   physics: { default: "arcade", arcade: { fps: 60 } },
   scene: [
-    BootScene, StoryScene, MissionScene, MenuScene, GameScene, UIScene, AcademyScene,
+    BootScene, StoryScene, MenuScene, GameScene, UIScene, AcademyScene,
     SkyGardenScene, FloatingSchoolScene, RooftopIntroScene, RooftopBattleScene,
   ],
 });
