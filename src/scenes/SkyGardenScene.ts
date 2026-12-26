@@ -8,12 +8,13 @@ import { BuildPanel } from "../ui/BuildPanel";
 import { combatConfig } from "../config/combat";
 import gameConfig from "../config/game.json";
 import {
-  gardenCameraLagMs, gardenCenter, gardenCombat as rules,
+  gardenArrival, gardenCameraLagMs, gardenCenter, gardenCombat as rules,
   gardenMonsterAction, skyGardenMaps, type GardenMonsterKind,
 } from "../config/skyGarden";
 import { sounds } from "../core/assets";
 import { AudioManager } from "../core/AudioManager";
 import type { Point } from "../core/contracts";
+import { initialFacing } from "../core/inputState";
 import { InputManager } from "../core/InputManager";
 import { restartKey } from "../core/keyBindings";
 import { GardenAttackCadence } from "../enemies/GardenAttackCadence";
@@ -27,12 +28,13 @@ import { ExpeditionHud } from "../ui/ExpeditionHud";
 import { WeaponMount } from "../weapons/WeaponMount";
 import { sceneKeys } from "./sceneKeys";
 
-type Phase = "warning" | "combat" | "clearing" | "reward" | "exit" | "complete" | "failed";
-type Stage = { stage?: number; run?: RunState };
+type Phase = "entering" | "arrivalDialogue" | "warning" | "combat" | "clearing" | "reward" | "exit" | "complete" | "failed";
+type Stage = { stage?: number; run?: RunState; fromPrologue?: boolean };
 
 export class SkyGardenScene extends Phaser.Scene {
   private stage = 0;
   private phase: Phase = "warning";
+  private fromPrologue = false;
   private wave = 0;
   private timeMs = 0;
   private deadline = 0;
@@ -73,6 +75,7 @@ export class SkyGardenScene extends Phaser.Scene {
 
   create(data: Stage = {}): void {
     this.stage = data.stage ?? 0;
+    this.fromPrologue = this.stage === 0 && !data.run && data.fromPrologue === true;
     this.wave = 0;
     this.timeMs = 0;
     this.audio = new AudioManager(this);
@@ -95,6 +98,10 @@ export class SkyGardenScene extends Phaser.Scene {
       const extra = rules.health - this.run.stats.value.hp;
       this.run.stats.set("garden", { hp: extra });
       this.health.resize(rules.health, Math.max(0, extra));
+    }
+    if (this.fromPrologue) {
+      this.run.choices = [gardenArrival.skill];
+      this.run.choose(this.run.offerId, { id: gardenArrival.skill });
     }
     this.physics.world.resume();
     this.weapon = new WeaponMount(this, gameConfig.player.weaponOffset);
@@ -119,8 +126,12 @@ export class SkyGardenScene extends Phaser.Scene {
       .on(`keydown-${restartKey}`, this.restart, this).on("keydown-M", this.menu, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this);
     this.view.render(this.player, this.weapon, this.controls.sample());
-    this.startWarning(this.stage === 0 ? rules.firstWarningMs : rules.spawnWarningMs);
     this.cameras.main.fadeIn(300, 27, 66, 94);
+    if (this.fromPrologue) {
+      this.playArrivalRun();
+      return;
+    }
+    this.startWarning(this.stage === 0 ? rules.firstWarningMs : rules.spawnWarningMs);
     if (this.run.phase === "opening") {
       this.physics.world.pause();
       this.panel.select();
@@ -128,6 +139,41 @@ export class SkyGardenScene extends Phaser.Scene {
       this.hud.setPrompt("沿泳池调查左上、右上和中右下的三处敌群");
     }
   }
+
+  private playArrivalRun(): void {
+    this.phase = "entering";
+    this.hud.setStatus("抵达庭院");
+    this.physics.world.pause();
+    // 入场起点在物理边界外，停步后恢复正常的地图碰撞边界。
+    const body = this.player.body.setCollideWorldBounds(false);
+    const stop = gardenCenter(gardenArrival.stop);
+    const path = { y: this.scale.gameSize.height + gardenArrival.offscreenOffset };
+    const running = { ...this.controls.sample(), move: initialFacing };
+    const renderRun = () => {
+      body.reset(stop.x, path.y);
+      this.view.render(this.player, this.weapon, running);
+    };
+    renderRun();
+    this.tweens.add({
+      targets: path, y: stop.y, delay: 220, duration: gardenArrival.runMs, ease: "Sine.InOut",
+      onUpdate: renderRun,
+      onComplete: () => {
+        if (this.leaving) return;
+        body.setCollideWorldBounds(true).reset(stop.x, stop.y);
+        this.controls.reset();
+        this.view.render(this.player, this.weapon, this.controls.sample());
+        this.phase = "arrivalDialogue";
+        this.scene.launch(sceneKeys.story, { section: "gardenArrival", resumeGarden: this.finishArrival });
+        this.scene.bringToTop(sceneKeys.story);
+      },
+    });
+  }
+
+  private readonly finishArrival = (): void => {
+    if (this.leaving || this.phase !== "arrivalDialogue") return;
+    this.startWarning(rules.firstWarningMs);
+    this.continueInvestigation();
+  };
 
   private makeCombat() {
     const damage = new DamageResolver(Math.random, hit => {
@@ -149,16 +195,16 @@ export class SkyGardenScene extends Phaser.Scene {
       this.hud.setPrompt(this.lastStage ? "前往北侧教学楼通路" : "前往发光的区域出口");
       this.hud.setStatus("出口已开启");
       if (this.lastStage) this.showCaption(skyGardenDialogue.exit, 6500);
-      else if (this.stage === 0) this.showCaption(skyGardenDialogue.echo, 4300);
+      else if (this.stage === 0 && !this.fromPrologue) this.showCaption(skyGardenDialogue.echo, 4300);
     } else {
       this.hud.setPrompt("W A S D 移动与转向   ·   左键朝鼠标挥剑   ·   Space / Shift 闪避");
-      this.showCaption(skyGardenDialogue.entry, 4700);
+      if (!this.fromPrologue) this.showCaption(skyGardenDialogue.entry, 4700);
     }
   }
 
   update(_time: number, delta: number): void {
     if (this.view.hitStop.frozen) return;
-    if (this.paused || this.leaving || this.run.phase === "opening") return;
+    if (this.paused || this.leaving || this.arrivalInProgress || this.run.phase === "opening") return;
     this.timeMs += Math.min(delta, 50);
     if (this.captionUntil && this.timeMs >= this.captionUntil) {
       this.captionUntil = 0;
@@ -187,6 +233,7 @@ export class SkyGardenScene extends Phaser.Scene {
 
   private get stageMap() { return skyGardenMaps[this.stage]; }
   private get lastStage() { return this.stage === skyGardenMaps.length - 1; }
+  private get arrivalInProgress() { return this.phase === "entering" || this.phase === "arrivalDialogue"; }
 
   private centerCamera(progress: number): void {
     const camera = this.cameras.main;
@@ -398,7 +445,7 @@ export class SkyGardenScene extends Phaser.Scene {
   }
 
   private togglePause(event?: KeyboardEvent): void {
-    if (event?.repeat || this.leaving || this.run.phase === "opening" || this.phase === "reward"
+    if (event?.repeat || this.leaving || this.arrivalInProgress || this.run.phase === "opening" || this.phase === "reward"
       || this.phase === "failed" || this.phase === "complete") return;
     this.paused = !this.paused;
     if (!this.combat.stunned) this.player.body.stop();
@@ -444,6 +491,7 @@ export class SkyGardenScene extends Phaser.Scene {
   };
 
   private shutdown(): void {
+    if (this.phase === "arrivalDialogue") this.scene.stop(sceneKeys.story);
     this.audio.destroy();
     this.controls.destroy();
     this.input.keyboard?.off("keydown-ESC", this.togglePause, this)

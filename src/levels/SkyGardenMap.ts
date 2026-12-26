@@ -37,7 +37,8 @@ export class SkyGardenMap implements GardenBattlefield {
     const mapHeight = tiles.length * h;
     scene.physics.world.setBounds(x, y, mapWidth, mapHeight);
     this.viewWidth = Math.max(scene.scale.gameSize.width, mapWidth + x * 2);
-    this.viewHeight = Math.max(scene.scale.gameSize.height, mapHeight + y * 2);
+    this.viewHeight = theme === 0 ? scene.scale.gameSize.height
+      : Math.max(scene.scale.gameSize.height, mapHeight + y * 2);
     const sky = scene.add.image(this.viewWidth / 2, this.viewHeight / 2, textures.gardenSky).setDepth(-10);
     sky.setScale(Math.max(this.viewWidth / sky.width, this.viewHeight / sky.height));
     const base = scene.add.graphics().setDepth(-8);
@@ -70,7 +71,7 @@ export class SkyGardenMap implements GardenBattlefield {
           surface.lineStyle(2, 0xf5ffff, 0.64).lineBetween(px + 7, py + 46, px + 42, py + 11);
           surface.lineStyle(1, 0xf5ffff, 0.72).lineBetween(px + 30, py + 46, px + 50, py + 26);
         }
-        this.drawRails(detail, column, row, px, py);
+        this.drawRails(detail, column, row, px, py, theme === 0 && row === tiles.length - 1);
       }
     }
     drawFloorMarkings(detail, theme);
@@ -173,10 +174,11 @@ export class SkyGardenMap implements GardenBattlefield {
     if (right) border.fillRect(px + w - 6, py, 6, h);
   }
 
-  private drawRails(g: Phaser.GameObjects.Graphics, column: number, row: number, px: number, py: number): void {
+  private drawRails(g: Phaser.GameObjects.Graphics, column: number, row: number, px: number, py: number,
+    openSouth: boolean): void {
     const hasFloor = (c: number, r: number) => this.tiles[r]?.[c] && this.tiles[r][c] !== "~";
     if (!hasFloor(column, row - 1)) rail(g, px, py, px + w, py);
-    if (!hasFloor(column, row + 1)) rail(g, px, py + h, px + w, py + h);
+    if (!openSouth && !hasFloor(column, row + 1)) rail(g, px, py + h, px + w, py + h);
     if (!hasFloor(column - 1, row)) rail(g, px, py, px, py + h);
     if (!hasFloor(column + 1, row)) rail(g, px + w, py, px + w, py + h);
   }

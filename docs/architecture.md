@@ -6,7 +6,7 @@
 |---|---|
 | `src/main.ts` | 初始化 Phaser、固定逻辑画布、窗口适配和 Arcade Physics |
 | `src/scenes/` | `BootScene` 加载资源，`GameScene` 组装玩法对象，`UIScene` 管理界面和训练场快捷键 |
-| `src/story/` | 章节台词、演出事件、说话人和委托数据 |
+| `src/story/` | 章节台词、演出事件和说话人 |
 | `src/core/` | 输入快照、共享类型、生命值、局内事件、资源键和音频播放 |
 | `src/config/game.json` | 地图边界、出生点、速度、碰撞尺寸、生命值、挂点距离和音量 |
 | `src/levels/` | 训练场、广场、庭院地图及边界和静态障碍 |
@@ -98,13 +98,13 @@
 
 ## 第一章序幕与空中庭院
 
-`BootScene` 预载资源后启动 `MenuScene`。选择「播放第一章序幕」会进入 [StoryScene.ts](../src/scenes/StoryScene.ts)。[chapterOne.ts](../src/story/chapterOne.ts) 定义背景、全景题字、台词、通讯开启和任务出口。[StoryDialogue.ts](../src/ui/StoryDialogue.ts) 根据台词类型控制姓名栏并添加字幕标点。剧情场景用场景时间逐字显示，确认键或左键先补全当前台词，下一次才推进。自动换景、全景停留与通讯终端亮起期间暂停接收推进输入。章节数据和字幕约定见 [游戏台本编写规则](游戏台本编写规则.md)。
+`BootScene` 预载资源后启动 `MenuScene`。选择「播放第一章序幕」会进入 [StoryScene.ts](../src/scenes/StoryScene.ts)。[chapterOne.ts](../src/story/chapterOne.ts) 定义背景、全景题字、台词、通讯开启和场景出口。[StoryDialogue.ts](../src/ui/StoryDialogue.ts) 根据台词类型控制姓名栏并添加字幕标点。剧情场景用场景时间逐字显示，确认键或左键先补全当前台词，下一次才推进。自动换景、全景停留与通讯终端亮起期间暂停接收推进输入。章节数据和字幕约定见 [游戏台本编写规则](游戏台本编写规则.md)。
 
 [StoryAudio.ts](../src/story/StoryAudio.ts) 在进入序幕时预载音轨。背景事件触发开场空气声和校园铃声，日常音乐按场景时钟延后进入。序幕结束时音乐淡出，场景关闭时释放声音实例和推进输入监听。
 
 [全局音量控件](../src/ui/masterVolume.ts) 直接调节 Phaser 游戏实例的主音量，适用于正在播放和随后创建的音乐与音效。浏览器本地存储保留最近设置，场景切换时沿用该音量。
 
-[MissionScene.ts](../src/scenes/MissionScene.ts) 从同一数据文件读取委托信息，确认出勤后启动 `SkyGardenScene`。主菜单的第一章入口集中启动序幕、庭院、教学楼和稳定区。日耀广场与庭院共用同一个菜单选项。训练营从主菜单单独启动。空中庭院的异种与可破坏障碍都提供 `CombatTarget`。
+序幕结束事件通过 `fromPrologue` 直接启动 [SkyGardenScene.ts](../src/scenes/SkyGardenScene.ts)。东侧入口保持单屏，南侧步道延伸至画布边缘。庭院以场景补间沿步道移动玩家物理体，同步跑步和持剑帧。停步后，透明的 `StoryScene` 叠加庭院入场台词。演出期间庭院暂停物理和战斗时钟，对话淡出后清空输入、恢复操控并开始首波预警。主菜单直接出勤时提供免费初始选技。空中庭院的异种与可破坏障碍都提供 `CombatTarget`。
 
 | 模块 | 职责 |
 |---|---|

@@ -3,7 +3,7 @@ import { floatingSchool } from "../config/floatingSchool";
 import { storyTextures } from "../core/assets";
 import type { Point } from "../core/contracts";
 import type { SchoolMusic } from "../core/SchoolMusic";
-import { chapterOne, schoolArrival, stableNodeComms, type StoryEvent } from "../story/chapterOne";
+import { chapterOne, schoolArrival, skyGardenArrival, stableNodeComms, type StoryEvent } from "../story/chapterOne";
 import { StoryAudio } from "../story/StoryAudio";
 import { label, palette } from "../ui/academyWidgets";
 import { StoryDialogue } from "../ui/StoryDialogue";
@@ -12,13 +12,19 @@ import { sceneKeys } from "./sceneKeys";
 
 const glyphMs = 35;
 const narrationGlyphMs = 75;
-const schoolScripts = { schoolArrival, stableNode: stableNodeComms };
+const sections = { schoolArrival, stableNode: stableNodeComms, gardenArrival: skyGardenArrival };
 const backgrounds = {
   ...storyTextures.backgrounds,
   schoolEntrance: floatingSchool.entrance.texture,
   stableNode: floatingSchool.stable.texture,
 };
-type StoryStart = { section?: keyof typeof schoolScripts; run?: RunState; music?: SchoolMusic; stableReturn?: Point };
+type StoryStart = {
+  section?: keyof typeof sections;
+  run?: RunState;
+  music?: SchoolMusic;
+  stableReturn?: Point;
+  resumeGarden?: () => void;
+};
 
 export class StoryScene extends Phaser.Scene {
   private dialogue!: StoryDialogue;
@@ -28,6 +34,7 @@ export class StoryScene extends Phaser.Scene {
   private script: readonly StoryEvent[] = chapterOne;
   private run?: RunState;
   private stableReturn?: Point;
+  private resumeGarden?: () => void;
   private nextIndex = 0;
   private glyphs: string[] | null = null;
   private typed = 0;
@@ -38,11 +45,12 @@ export class StoryScene extends Phaser.Scene {
     super(sceneKeys.story);
   }
 
-  init({ section, run, music, stableReturn }: StoryStart = {}): void {
-    this.script = section ? schoolScripts[section] : chapterOne;
+  init({ section, run, music, stableReturn, resumeGarden }: StoryStart = {}): void {
+    this.script = section ? sections[section] : chapterOne;
     this.run = run;
     this.stableReturn = stableReturn;
     this.schoolMusic = music;
+    this.resumeGarden = resumeGarden;
   }
 
   preload(): void {
@@ -53,7 +61,7 @@ export class StoryScene extends Phaser.Scene {
     this.nextIndex = 0;
     this.background = undefined;
     this.glyphs = null;
-    this.dialogue = new StoryDialogue(this);
+    this.dialogue = new StoryDialogue(this, this.script === skyGardenArrival);
     this.soundtrack = new StoryAudio(this);
     this.input.on("pointerup", this.confirmPointer, this);
     this.input.keyboard
@@ -66,6 +74,7 @@ export class StoryScene extends Phaser.Scene {
       this.schoolMusic?.destroy();
       this.schoolMusic = undefined;
       this.run = undefined;
+      this.resumeGarden = undefined;
     });
     this.playNext();
   }
@@ -125,10 +134,17 @@ export class StoryScene extends Phaser.Scene {
         break;
       }
       case "end":
+        if (event.destination === "gardenBattle") {
+          this.dialogue.fadeOut(() => {
+            this.resumeGarden?.();
+            this.scene.stop();
+          });
+          break;
+        }
         this.soundtrack.close();
         this.dialogue.fadeOut(() => this.fadeToBlack(() => {
-          if (event.destination === "mission") {
-            this.scene.start(sceneKeys.mission);
+          if (event.destination === "skyGarden") {
+            this.scene.start(sceneKeys.skyGarden, { fromPrologue: true });
             return;
           }
           const music = this.schoolMusic;

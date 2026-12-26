@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { gardenCenter, gardenGrid } from "../src/config/skyGarden";
+import config from "../src/config/game.json";
+import { gardenArrival, gardenCenter, gardenGrid, skyGardenMaps } from "../src/config/skyGarden";
 import { gardenCrowd, gardenSteer } from "../src/enemies/gardenMonsterSteering";
 import { GardenNavigation } from "../src/levels/GardenNavigation";
 
 describe("空中庭院异种寻路", () => {
+  it("东侧入口的南侧步道从屏幕底边直通演出停点", () => {
+    const { tiles } = skyGardenMaps[0];
+    const navigation = new GardenNavigation([...tiles]);
+    const stop = gardenCenter(gardenArrival.stop);
+    const edge = { x: stop.x, y: config.viewport.height - config.player.body.height / 2 };
+    expect(navigation.canTravel(edge, stop)).toBe(true);
+  });
+
   it("第一个较近邻格被池角挡住时选另一个可达邻格", () => {
     const { x, y, tileWidth, tileHeight } = gardenGrid;
     const navigation = new GardenNavigation(["..W..", ".....", ".....", "....."]);
