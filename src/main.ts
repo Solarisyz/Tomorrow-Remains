@@ -6,6 +6,7 @@ import { MissionScene } from "./scenes/MissionScene";
 import { StoryScene } from "./scenes/StoryScene";
 import { SkyGardenScene } from "./scenes/SkyGardenScene";
 import { FloatingSchoolScene } from "./scenes/FloatingSchoolScene";
+import { RooftopIntroScene } from "./scenes/RooftopIntroScene";
 import { AcademyScene } from "./scenes/AcademyScene";
 import { GameScene } from "./scenes/GameScene";
 import { UIScene } from "./scenes/UIScene";
@@ -24,7 +25,10 @@ export const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   fps: { target: 60 },
   physics: { default: "arcade", arcade: { fps: 60 } },
-  scene: [BootScene, StoryScene, MissionScene, MenuScene, GameScene, UIScene, AcademyScene, SkyGardenScene, FloatingSchoolScene],
+  scene: [
+    BootScene, StoryScene, MissionScene, MenuScene, GameScene, UIScene, AcademyScene,
+    SkyGardenScene, FloatingSchoolScene, RooftopIntroScene,
+  ],
 });
 
 const unbindMasterVolume = bindMasterVolume(game.sound);

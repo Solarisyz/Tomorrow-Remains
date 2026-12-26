@@ -10,7 +10,7 @@ export type SchoolStage = "entrance" | "corridor" | "classroom" | "lab" | "stabl
 export type SchoolBounds = readonly [left: number, top: number, right: number, bottom: number];
 type SchoolSpawn = readonly [kind: GardenMonsterKind, x: number, y: number];
 export type SchoolWave = readonly (readonly SchoolSpawn[])[];
-type Waypoint = Point & { name: string; action: string };
+type Waypoint = Point & { name?: string; action?: string };
 type SchoolMap = {
   name: string;
   section: string;
@@ -75,7 +75,8 @@ export const floatingSchool: Record<SchoolStage, SchoolMap> = {
     name: "稳定区", section: "教学楼上层维护平台",
     texture: "stable-node-map", url: stableNodeArt,
     spawn: { x: 177, y: 550 },
-    goal: { x: 572, y: 270, name: "通讯终端", action: "恢复通讯" },
+    goal: { x: 572, y: 270, action: "恢复通讯" },
+    exit: { x: 990, y: 252, name: "天台入口", action: "登上天台" },
     bounds: [145, 137, 1210, 629],
     barriers: [
       [145, 137, 891, 194], [1095, 137, 1210, 194],
@@ -91,7 +92,8 @@ export const floatingSchool: Record<SchoolStage, SchoolMap> = {
     bounds: [114, 212, 1192, 623],
     barriers: [[990, 212, 1192, 237], [1084, 278, 1177, 331]],
     goal: { x: 1129, y: 354, name: "稳定节点", action: "重算返航坐标" },
-    exit: { x: 1047, y: 264, name: "天台裂口", action: "检查天台通路" },
+    exit: { x: 1047, y: 264, name: "天台裂口", action: "进入稳定区" },
+    next: "stable",
     waves: [
       [[["d", 344, 393], ["d", 477, 301], ["s", 460, 443]], [["b", 761, 528], ["d", 675, 545], ["s", 579, 565]]],
       [[["p", 931, 377], ["d", 1022, 408], ["s", 1018, 524], ["b", 1054, 286]],

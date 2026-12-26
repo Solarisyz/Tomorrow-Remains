@@ -1,4 +1,7 @@
-import { attributes, coins, goods, skillIds, type Attribute, type Good, type Skill } from "../config/build";
+import {
+  attributes, coins, goods, schoolEntryBuilds, schoolEntryGold, skillIds, type Attribute, type Good, type Skill,
+} from "../config/build";
+import { gardenCombat } from "../config/skyGarden";
 import type { DamageResolver } from "../combat/DamageResolver";
 import { Health } from "../core/Health";
 import { PlayerStats, type Changes } from "../player/PlayerStats";
@@ -37,6 +40,20 @@ export class RunState {
 
   constructor(private readonly random = Math.random) {
     this.choices = this.draw();
+  }
+
+  static atSchoolEntry(entry: keyof typeof schoolEntryBuilds): RunState {
+    const run = new RunState();
+    const { overloadLevel, hpBonus, atk, haste } = schoolEntryBuilds[entry];
+    const hp = gardenCombat.health + hpBonus - run.stats.value.hp;
+    run.stats.set("school-entry", { hp, atk, haste });
+    run.hp.resize(run.stats.value.hp, Math.max(0, hp));
+    run.slots[0] = { id: "wave", level: 2, remaining: 0, total: 0 };
+    run.slots[1] = { id: "boost", level: overloadLevel, remaining: 0, total: 0 };
+    run.gold = schoolEntryGold;
+    run.choices = [];
+    run.phase = "battle";
+    return run;
   }
 
   receiveDamage(resolver: DamageResolver, damage: number, sourceId: string) {
@@ -112,6 +129,15 @@ export class RunState {
     this.stock = ["small", ...this.sample(pool,3)];
   }
 
+  openRestShop() {
+    if (this.phase !== "battle") return false;
+    this.phase = "shop";
+    this.serial++;
+    this.choices = this.draw();
+    this.restock();
+    return true;
+  }
+
   refresh(offer: string) {
     if (this.phase !== "shop" || offer !== this.offerId || this.gold < coins.refresh) return false;
     this.gold -= coins.refresh;
@@ -173,11 +199,13 @@ export class RunState {
     this.elites.add(key);
     this.gold += coins.elite;
   }
-  clear(stage: number) {
+  clear(stage: number, { preserveEffects = false } = {}) {
     if (this.phase !== "battle" || this.stage !== stage || !this.hp.state.current) return false;
-    this.stats.advance(Infinity);
-    this.shield = 0;
-    this.hp.resize(this.stats.value.hp);
+    if (!preserveEffects) {
+      this.stats.advance(Infinity);
+      this.shield = 0;
+      this.hp.resize(this.stats.value.hp);
+    }
     this.phase = "reward";
     this.gold += coins.clear;
     this.choices = this.draw();
@@ -203,13 +231,20 @@ export class RunState {
     for (const s of this.slots) if (s) s.total = s.remaining = 0;
   }
 
-  depart(offer: string) {
-    if (this.phase !== "shop" || offer !== this.offerId) return;
+  closeShop(offer: string) {
+    if (this.phase !== "shop" || offer !== this.offerId) return false;
+    this.phase = "battle";
+    this.serial++;
     this.sold.clear();
     this.stock = [];
     this.choices = [];
     this.attrs = [];
-    this.resetEncounter();
+    return true;
+  }
+
+  depart(offer: string, { preserveEffects = false } = {}) {
+    if (!this.closeShop(offer)) return;
+    if (!preserveEffects) this.resetEncounter();
     this.phase = ++this.stage > 4 ? "boss" : "battle";
     return this.phase;
   }

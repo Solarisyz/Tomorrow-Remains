@@ -74,3 +74,9 @@ export const goods = {
 } as const;
 export type Good = keyof typeof goods;
 export const coins = { clear: 30, reward: 100, elite: 20, refresh: 20 };
+
+export const schoolEntryBuilds = {
+  entrance: { overloadLevel: 1, hpBonus: 0, atk: 0, haste: 0 },
+  stable: { overloadLevel: 2, hpBonus: 20, atk: attributes.atk[1], haste: attributes.haste[1] },
+} as const;
+export const schoolEntryGold = coins.clear + coins.reward;

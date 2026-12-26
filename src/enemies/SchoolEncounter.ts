@@ -6,7 +6,7 @@ import type { GardenBattlefield } from "../levels/GardenBattlefield";
 import { GardenAttackCadence } from "./GardenAttackCadence";
 import { GardenAwareness } from "./GardenAwareness";
 import { GardenMonster } from "./GardenMonster";
-import { GardenSporeVolleys } from "./GardenSporeVolleys";
+import { GardenSporeVolleys, type GardenHit } from "./GardenSporeVolleys";
 
 export class SchoolEncounter {
   private phase: "warning" | "fight" | "clearing" = "warning";
@@ -40,7 +40,7 @@ export class SchoolEncounter {
     return this.monsters.filter(monster => !monster.defeated && this.map.lineClear(origin, monster.position));
   }
 
-  update(time: number, hurt: (damage: number) => void): boolean {
+  update(time: number, hurt: GardenHit): boolean {
     this.time = time;
     if (this.phase === "warning") {
       if (time >= this.deadline) this.spawn();

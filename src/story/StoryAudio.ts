@@ -24,15 +24,26 @@ export class StoryAudio {
     }
   }
 
+  static preloadAir(scene: Phaser.Scene): void {
+    const { key, url } = tracks.air;
+    if (!scene.cache.audio.exists(key)) scene.load.audio(key, url);
+  }
+
   constructor(private readonly scene: Phaser.Scene) {}
 
-  open(): void {
+  open(volume = 0.8): void {
     this.air = this.play(tracks.air.key, { loop: true, volume: 0 });
-    this.fade(this.air, 0.8, 900);
+    this.fade(this.air, volume, 900);
+  }
+
+  closeAir(duration = 380): void {
+    const air = this.air;
+    this.air = undefined;
+    this.fade(air, 0, duration, () => this.release(air));
   }
 
   revealCampus(): void {
-    this.fade(this.air, 0, 380, () => this.release(this.air));
+    this.closeAir();
     this.play(tracks.bell.key, { volume: 0.92 });
     this.scene.time.delayedCall(musicDelayMs, () => {
       this.music = this.play(tracks.music.key, { loop: true, volume: 0 });

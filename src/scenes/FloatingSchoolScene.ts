@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { CombatController } from "../combat/CombatController";
-import { CombatFeedback } from "../combat/CombatFeedback";
+import { CombatView } from "../combat/CombatView";
+import { DamageResolver } from "../combat/DamageResolver";
 import { combatConfig } from "../config/combat";
 import {
   floatingSchool, schoolInteractionKey, schoolInteractionRadius, type SchoolStage,
@@ -8,36 +9,48 @@ import {
 import gameConfig from "../config/game.json";
 import { gardenCombat } from "../config/skyGarden";
 import type { Point } from "../core/contracts";
-import { Health } from "../core/Health";
 import { InputManager } from "../core/InputManager";
 import { restartKey } from "../core/keyBindings";
 import { SchoolMusic } from "../core/SchoolMusic";
 import { SchoolEncounter } from "../enemies/SchoolEncounter";
+import type { GardenHit } from "../enemies/GardenSporeVolleys";
 import { createFloatingSchoolMap } from "../levels/FloatingSchoolMap";
+import type { SchoolTerrain } from "../levels/SchoolTerrain";
 import { PlaceholderPlayer } from "../player/PlaceholderPlayer";
 import { schoolDialogue } from "../story/chapterOne";
+import { BuildPanel } from "../ui/BuildPanel";
 import { ExpeditionHud } from "../ui/ExpeditionHud";
 import { label } from "../ui/academyWidgets";
+import { RunState } from "../upgrades/RunState";
 import { WeaponMount } from "../weapons/WeaponMount";
 import { sceneKeys } from "./sceneKeys";
 
-type Arrival = { stage?: SchoolStage; health?: number; music?: SchoolMusic; stableReturn?: Point };
-type Phase = "exploring" | "resting" | "reward" | "paused" | "failed" | "complete" | "leaving";
+export type FloatingSchoolArrival = {
+  stage?: SchoolStage;
+  run?: RunState;
+  music?: SchoolMusic;
+  stableReturn?: Point;
+  stableShopClosed?: boolean;
+};
+type Phase = "exploring" | "resting" | "reward" | "paused" | "failed" | "leaving";
 
 export class FloatingSchoolScene extends Phaser.Scene {
   private stage: SchoolStage = "entrance";
   private phase: Phase = "exploring";
-  private health!: Health;
+  private run!: RunState;
   private music?: SchoolMusic;
   private encounter?: SchoolEncounter;
   private timeMs = 0;
   private protectedUntil = 0;
   private stabilized = false;
   private stableReturn?: Point;
+  private stableShopClosed = false;
   private player!: PlaceholderPlayer;
   private controls!: InputManager;
   private combat!: CombatController;
-  private feedback!: CombatFeedback;
+  private view!: CombatView;
+  private panel!: BuildPanel;
+  private terrain!: SchoolTerrain;
   private weapon!: WeaponMount;
   private hud!: ExpeditionHud;
   private marker!: Phaser.GameObjects.Container;
@@ -47,12 +60,12 @@ export class FloatingSchoolScene extends Phaser.Scene {
     super(sceneKeys.floatingSchool);
   }
 
-  init({ stage = "entrance", health = gardenCombat.health, music, stableReturn }: Arrival = {}): void {
+  init({ stage = "entrance", run, music, stableReturn, stableShopClosed = false }: FloatingSchoolArrival = {}): void {
     this.stage = stage;
     this.stableReturn = stage === "stable" ? stableReturn : undefined;
+    this.stableShopClosed = Boolean(this.stableReturn && stableShopClosed);
     this.music = music;
-    this.health = new Health(gardenCombat.health);
-    this.health.takeDamage({ amount: gardenCombat.health - health });
+    this.run = run ?? RunState.atSchoolEntry(stage === "stable" ? "stable" : "entrance");
     this.phase = "exploring";
     this.stabilized = false;
     this.encounter = undefined;
@@ -69,16 +82,21 @@ export class FloatingSchoolScene extends Phaser.Scene {
   create(): void {
     const { name, section, spawn, waves } = this.map;
     const { walls, terrain } = createFloatingSchoolMap(this, this.stage);
+    this.terrain = terrain;
+    this.physics.world.resume();
     this.player = new PlaceholderPlayer(this);
     const position = this.stableReturn ?? spawn;
     this.player.body.reset(position.x, position.y);
     this.physics.add.collider(this.player.collider, walls);
     this.controls = new InputManager(this);
-    this.combat = new CombatController();
-    this.feedback = new CombatFeedback(this);
+    this.combat = this.makeCombat();
+    this.view = new CombatView(this, this.combat, false, 104);
+    this.panel = new BuildPanel(this, this.run, this.finishRest, this.stage === "stable"
+      ? { kind: "rest", title: "补给商店", afterClose: "关闭后可前往天台入口" }
+      : { kind: "rest", title: "休息站", afterClose: "关闭后开始通讯" });
     this.weapon = new WeaponMount(this, gameConfig.player.weaponOffset);
     this.hud = new ExpeditionHud(this, name, section);
-    this.hud.setHealth(this.health.state);
+    this.hud.setHealth(this.run.hp.state);
 
     const ring = this.add.ellipse(0, 0, 42, 22, 0x183550, 0.8).setStrokeStyle(2, 0x99f0ff);
     const center = this.add.polygon(0, 0, [0, 6, 6, 0, 12, 6, 6, 12], 0xc7faff).setOrigin(0.5);
@@ -104,26 +122,30 @@ export class FloatingSchoolScene extends Phaser.Scene {
     this.music ??= new SchoolMusic(this);
     if (this.stage === "entrance" || this.stage === "stable") this.music.rest(this);
     else if (this.stage === "corridor" || startingMusic) this.music.battle(this);
+    if (this.stableReturn && !this.stableShopClosed) this.openRest();
   }
 
   update(_time: number, delta: number): void {
-    if (this.phase !== "exploring") return;
+    if (this.phase !== "exploring" || this.view.hitStop.frozen) return;
     this.timeMs += Math.min(delta, 50);
     this.updatePlayer(Math.min(delta / 1000, combatConfig.maxDelta));
     if (this.encounter) {
       const cleared = this.encounter.update(this.timeMs, this.hurtPlayer);
-      if (this.health.state.current === 0) this.fail();
+      if (this.run.hp.state.current === 0) this.fail();
       else if (cleared) this.showReward();
       return;
     }
     const waypoint = this.waypoint;
-    if (waypoint) this.hud.setPrompt(this.nearWaypoint ? `[${schoolInteractionKey}]  ${waypoint.action}` : "");
-    else this.hud.setPrompt("M 返回主菜单");
+    if (waypoint) {
+      this.hud.setPrompt(waypoint.action && this.nearWaypoint ? `[${schoolInteractionKey}]  ${waypoint.action}` : "");
+    } else {
+      this.hud.setPrompt("M 返回主菜单");
+    }
   }
 
   private get map() { return floatingSchool[this.stage]; }
   private get waypoint() {
-    if (this.stableReturn) return;
+    if (this.stableReturn) return this.stableShopClosed ? this.map.exit : undefined;
     return (this.stabilized && this.map.exit) || this.map.goal;
   }
   private get nearWaypoint() {
@@ -141,78 +163,107 @@ export class FloatingSchoolScene extends Phaser.Scene {
     }
     const { x, y, name } = waypoint;
     this.marker.setPosition(x, y).setVisible(true);
-    this.markerLabel.setPosition(x, y - 15).setText(name).setVisible(true);
-    this.hud.setStatus(this.stabilized ? "返航坐标已同步" : `前往${name}`);
+    this.markerLabel.setPosition(x, y - 15).setText(name ?? "").setVisible(Boolean(name));
+    this.hud.setStatus(this.stabilized ? "返航坐标已同步" : name ? `前往${name}` : "安全区");
+  }
+
+  private makeCombat(): CombatController {
+    const damage = new DamageResolver(Math.random, hit => {
+      this.events.emit("combat:hit", hit);
+      this.view.hitStop.request(hit);
+    });
+    const combat = new CombatController(undefined, this.run, damage);
+    combat.skills.blocked = point => !this.terrain.canStand(point, 0);
+    return combat;
   }
 
   private updatePlayer(dt: number): void {
     const input = this.controls.sample();
     const world = this.physics.world;
-    const combatDt = this.combat.dodgeDirection ? world.stepsLastFrame / world.fps : dt;
+    const { skills, dodgeDirection } = this.combat;
+    const combatDt = dodgeDirection || skills.cast?.id === "dash" ? world.stepsLastFrame / world.fps : dt;
     const origin = this.player.position;
-    const targets = this.combat.attack ? this.encounter?.targets(origin) ?? [] : [];
+    const attacking = this.combat.attack || skills.cast || skills.bolts.length;
+    const targets = attacking ? this.encounter?.targets(origin) ?? [] : [];
     this.combat.update(combatDt, input, origin, targets);
-    const { facing, dodgeDirection, attack } = this.combat;
-    this.player.move(input, dodgeDirection ?? facing, dodgeDirection, !!attack);
-    this.feedback.update(dt, this.combat, this.player, this.weapon);
-    if (!this.combat.isInvulnerable && this.timeMs < this.protectedUntil) {
+    this.view.render(this.player, this.weapon, input, dt);
+    if (!this.view.feedback.playerImpact.active && !this.combat.isInvulnerable && this.timeMs < this.protectedUntil) {
       this.player.sprite.setAlpha(Math.floor(this.timeMs / 65) % 2 ? 0.64 : 1);
     }
-    this.hud.setDodge(dodgeDirection ? this.combat.elapsed / combatConfig.dodgeDuration
-      : Number(!attack || this.combat.canCancel));
+    this.hud.setDodge(this.combat.dodgeDirection ? this.combat.elapsed / combatConfig.dodgeDuration
+      : Number(this.combat.state === "idle" || this.combat.canCancel || skills.recovery));
   }
 
   private interact(event: KeyboardEvent): void {
     if (event.repeat || this.phase !== "exploring" || this.encounter || !this.nearWaypoint) return;
 
     if (this.stage === "stable") {
-      this.startSchoolDialogue("stableNode", { ...this.player.position });
+      const position = { ...this.player.position };
+      if (this.stableShopClosed) {
+        this.music?.finish(this);
+        this.leave(music => {
+          music?.destroy();
+          this.scene.start(sceneKeys.rooftopIntro, { run: this.run, stableReturn: position });
+        }, 520);
+      } else {
+        this.startSchoolDialogue("stableNode", position);
+      }
       return;
     }
 
     if (this.stage === "entrance") {
-      this.phase = "resting";
-      this.freezeForModal();
-      this.hud.showRest(() => {
-        if (this.phase !== "resting") return;
-        this.startSchoolDialogue("schoolArrival");
-      });
+      this.openRest();
       return;
     }
 
     const { next, exit } = this.map;
-    if (next) {
-      this.leave(music => this.scene.restart({ stage: next, health: this.health.state.current, music }));
-    } else if (exit && !this.stabilized) {
+    if (exit && !this.stabilized) {
       this.stabilized = true;
       this.hud.setPrompt("");
       this.hud.setCaption(schoolDialogue.stabilized);
       this.placeMarker();
-    } else {
-      this.phase = "complete";
-      this.freezeForModal();
-      this.music?.finish(this);
+    } else if (next) {
       this.hud.setCaption();
-      this.hud.showResult("教学楼调查完成", "返航坐标已同步。裂口通往天台，下一段调查待开放。",
-        this.restart, this.menu);
+      this.leave(music => this.scene.restart({ stage: next, run: this.run, music }));
     }
   }
+
+  private openRest(): void {
+    if (!this.run.openRestShop()) return;
+    this.phase = "resting";
+    this.freezeForModal();
+    this.panel.shop();
+  }
+
+  private readonly finishRest = (): void => {
+    if (this.phase !== "resting") return;
+    if (this.stage === "stable") {
+      this.stableShopClosed = true;
+      this.placeMarker();
+      this.resumeExploring();
+    } else {
+      this.startSchoolDialogue("schoolArrival");
+    }
+  };
 
   private startSchoolDialogue(section: "schoolArrival" | "stableNode", stableReturn?: Point): void {
     this.music?.dialogue(this);
     this.leave(music => this.scene.start(sceneKeys.story, {
-      section, health: this.health.state.current, music, stableReturn,
+      section, run: this.run, music, stableReturn,
     }), SchoolMusic.dialogueFadeMs);
   }
 
   private readonly hitEnemy = (position: Point, amount: number): void => {
-    this.feedback.hit(position, amount, this.combat.comboIndex === 3);
+    this.view.feedback.hit(position, amount, this.combat.comboIndex === 3);
   };
 
-  private readonly hurtPlayer = (damage: number): void => {
+  private readonly hurtPlayer: GardenHit = (damage, sourceId, source) => {
     if (this.combat.isInvulnerable || this.timeMs < this.protectedUntil) return;
+    const hit = this.run.receiveDamage(this.combat.damage, damage, sourceId);
+    if (!hit || !(hit.applied || hit.absorbed)) return;
     this.protectedUntil = this.timeMs + gardenCombat.hitProtectionMs;
-    this.hud.setHealth(this.health.takeDamage({ amount: damage }).health);
+    this.view.receiveHit(source, this.player, this.weapon, hit.applied === 0);
+    this.hud.setHealth(hit.health);
   };
 
   private showReward(): void {
@@ -227,6 +278,7 @@ export class FloatingSchoolScene extends Phaser.Scene {
   }
 
   private fail(): void {
+    this.run.phase = "ended";
     this.phase = "failed";
     this.encounter?.stop();
     this.freezeForModal();
@@ -237,11 +289,13 @@ export class FloatingSchoolScene extends Phaser.Scene {
 
   private freezeForModal(): void {
     const { facing } = this.combat;
-    this.combat = new CombatController();
-    this.combat.facing = facing;
     this.stopInput();
-    this.player.move(this.controls.sample(), facing);
-    this.feedback.update(0, this.combat, this.player, this.weapon);
+    this.combat = this.makeCombat();
+    this.view.combat = this.combat;
+    this.combat.facing = facing;
+    this.view.hitStop.reset();
+    this.view.feedback.reset();
+    this.view.render(this.player, this.weapon, this.controls.sample());
     this.hud.setDodge(1);
   }
 
@@ -265,15 +319,21 @@ export class FloatingSchoolScene extends Phaser.Scene {
   }
 
   private togglePause(event?: KeyboardEvent): void {
-    if (event?.repeat || this.phase === "leaving" || this.phase === "complete"
-      || this.phase === "failed" || this.phase === "reward") return;
+    if (event?.repeat) return;
+    if (this.phase === "resting") {
+      if (this.run.closeShop(this.run.offerId)) {
+        this.panel.hide();
+        this.finishRest();
+      }
+      return;
+    }
     if (this.phase === "exploring") {
       this.phase = "paused";
       this.stopInput();
       this.tweens.pauseAll();
       this.music?.pause();
       this.hud.showPause(() => this.togglePause(), this.restart, this.menu);
-    } else {
+    } else if (this.phase === "paused") {
       this.resumeExploring();
     }
   }

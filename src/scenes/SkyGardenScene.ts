@@ -96,8 +96,6 @@ export class SkyGardenScene extends Phaser.Scene {
       this.run.stats.set("garden", { hp: extra });
       this.health.resize(rules.health, Math.max(0, extra));
     }
-    // 出口前仍可战斗，切图时再清掉途中产生的临时状态。
-    this.run.resetEncounter();
     this.physics.world.resume();
     this.weapon = new WeaponMount(this, gameConfig.player.weaponOffset);
     this.monstersGroup = this.physics.add.group();
@@ -115,7 +113,8 @@ export class SkyGardenScene extends Phaser.Scene {
     this.controls = new InputManager(this);
     this.combat = this.makeCombat();
     this.view = new CombatView(this, this.combat, false, 104);
-    this.panel = new BuildPanel(this, this.run, () => this.continueInvestigation(), { name, last: this.lastStage });
+    this.panel = new BuildPanel(this, this.run, () => this.continueInvestigation(),
+      { kind: "garden", name, last: this.lastStage });
     this.input.keyboard?.on("keydown-ESC", this.togglePause, this)
       .on(`keydown-${restartKey}`, this.restart, this).on("keydown-M", this.menu, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this);
@@ -321,7 +320,7 @@ export class SkyGardenScene extends Phaser.Scene {
     this.phase = "reward";
     this.physics.world.pause();
     this.hud.setCaption();
-    this.run.clear(this.stage + 1);
+    this.run.clear(this.stage + 1, { preserveEffects: true });
     this.panel.reward();
   }
 
@@ -366,7 +365,7 @@ export class SkyGardenScene extends Phaser.Scene {
   }
 
   private finish(success: boolean): void {
-    this.run.phase = "ended";
+    if (!success) this.run.phase = "ended";
     this.phase = success ? "complete" : "failed";
     this.spores.clear();
     this.fadeBattleMusic();
@@ -429,7 +428,7 @@ export class SkyGardenScene extends Phaser.Scene {
   private readonly enterSchool = (): void => {
     if (this.leaving || this.phase !== "complete") return;
     this.leaving = true;
-    this.scene.start(sceneKeys.floatingSchool, { health: this.health.state.current });
+    this.scene.start(sceneKeys.floatingSchool, { run: this.run });
   };
 
   private readonly restart = (event?: KeyboardEvent): void => {

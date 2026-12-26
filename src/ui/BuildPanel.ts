@@ -4,6 +4,7 @@ import { initial } from "../player/PlayerStats";
 import type { RunState } from "../upgrades/RunState";
 
 type Option = [string, (() => void)?];
+type BuildContext = { kind: "garden"; name: string; last: boolean } | { kind: "rest"; title: string; afterClose: string };
 const value = (k: Attribute, n: number) =>
   ["haste", "crit", "critical", "cdr"].includes(k) ? Math.round(n * 100) + "%" : String(Math.round(n));
 
@@ -14,7 +15,7 @@ export class BuildPanel {
     private scene: Phaser.Scene,
     private run: RunState,
     private proceed: () => void,
-    private readonly garden?: { name: string; last: boolean },
+    private readonly context?: BuildContext,
   ) {}
   hide() {
     this.box?.destroy();
@@ -129,7 +130,7 @@ export class BuildPanel {
     }
     if (r.phase !== "opening") cards.push(["返回", back]);
     this.show(
-      r.phase === "opening" ? "选择初始技能 · 免费" : item ? "确认购买 · 130 金币" : "选择技能",
+      r.phase === "opening" ? "选择初始技能 · 免费" : item ? "确认购买 · " + goods[item][1] + " 金币" : "选择技能",
       this.summary(),
       cards,
     );
@@ -152,7 +153,7 @@ export class BuildPanel {
       ];
     });
     this.show(
-      (this.garden ? "发现共鸣残响 · " + this.garden.name : "日曜广场已清理") + "  ·  基础金币 +" + coins.clear,
+      (this.context?.kind === "garden" ? "发现共鸣残响 · " + this.context.name : "日曜广场已清理") + "  ·  基础金币 +" + coins.clear,
       this.summary() + "\n选择一类奖励，进入子页后可以返回",
       [
         ["技能     " + r.choices.map((id) => skills[id].name).join(" / "), () => this.select()],
@@ -206,12 +207,15 @@ export class BuildPanel {
           : undefined,
       ];
     });
-    let hint = "可携带构筑重战日曜广场以测试跨关继承。";
-    if (this.garden) {
-      hint = this.garden.last ? "整备结束后前往发光出口。当前生命值会带入教学楼。"
-        : "整备结束后前往发光出口。生命、技能、属性与金币继续保留。";
-    }
-    this.show("整备商店", this.summary() + "\n" + hint, [
+    const rest = this.context?.kind === "rest" ? this.context : undefined;
+    const garden = this.context?.kind === "garden" ? this.context : undefined;
+    const hint = rest ? rest.afterClose + " · Esc 关闭"
+      : garden ? "整备结束后前往发光出口。当前角色状态会带入下一区域。"
+      : "可携带构筑重战日曜广场以测试跨关继承。";
+    const exitLabel = rest ? `关闭${rest.title}`
+      : garden ? (garden.last ? "开启教学楼通路" : "开启区域出口")
+      : r.stage < 4 ? "携带构筑重战广场 · 验证模式" : "完成验证 · 返回菜单（Boss 尚未开放）";
+    this.show(rest?.title ?? "整备商店", this.summary() + "\n" + hint, [
       ...rows,
       ["刷新随机商品    " + coins.refresh + " 金币", r.gold >= coins.refresh ? () => {
         if (r.refresh(token)) this.shop();
@@ -225,9 +229,9 @@ export class BuildPanel {
       ],
       ["角色属性", () => this.stats(() => this.shop())],
       [
-        this.garden ? (this.garden.last ? "开启教学楼通路" : "开启区域出口") : r.stage < 4 ? "携带构筑重战广场 · 验证模式" : "完成验证 · 返回菜单（Boss 尚未开放）",
+        exitLabel,
         () => {
-          if (r.depart(token)) {
+          if (rest ? r.closeShop(token) : r.depart(token, { preserveEffects: Boolean(garden) })) {
             this.hide();
             this.proceed();
           }

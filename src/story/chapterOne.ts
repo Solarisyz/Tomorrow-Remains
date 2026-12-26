@@ -62,15 +62,31 @@ export const schoolArrival: readonly StoryEvent[] = [
 ];
 
 export const schoolDialogue = {
-  stabilized: { kind: "comms", speaker: "maho", text: "返航坐标已同步。右边的裂口接着上层天台。" },
+  stabilized: { kind: "thought", speaker: "rin", text: "返航坐标更新了。右边裂口后面的空间好像稳定一些。" },
 } as const satisfies Record<string, StoryLine>;
 
 export const stableNodeComms: readonly StoryEvent[] = [
   { type: "background", image: "stableNode", transition: "fadeIn" },
   { type: "connect" },
-  { type: "line", line: { kind: "comms", speaker: "rin", text: "老师，听得见吗？教学楼的三处读数都记下来了。我到稳定节点了。" } },
-  { type: "line", line: { kind: "comms", speaker: "maho", text: "听得见，返航坐标已同步。前方监测节点的以太读数在往上跳，源头在天台。" } },
-  { type: "line", line: { kind: "comms", speaker: "maho", text: "右边有应急补给。先检查装备。要是信号突然增强，就按返航坐标撤离。" } },
-  { type: "line", line: { kind: "comms", speaker: "rin", text: "明白。我沿着信号上去。" } },
+  { type: "line", line: { kind: "comms", speaker: "maho", text: "凛！终于联系上你了。那边情况怎么样？" } },
+  { type: "line", line: { kind: "comms", speaker: "rin", text: "教学楼的三处读数都记下了，我已经到稳定区啦。一路上嘛，轻轻松松！" } },
+  { type: "line", line: { kind: "comms", speaker: "maho", text: "做得漂亮，凛。返航坐标也同步好了。" } },
+  { type: "line", line: { kind: "comms", speaker: "maho", text: "等等……前方探测到异常以太源。这个方向是……天台？" } },
+  { type: "line", line: { kind: "comms", speaker: "maho", text: "凛，上去以后一定要小心。要是信号再增强，就立刻撤回来。" } },
+  { type: "line", line: { kind: "comms", speaker: "rin", text: "没问题，老师。交给我吧！" } },
   { type: "end", destination: "stableNode" },
 ];
+
+// 起始时间以毫秒计，缩放相对铺满画布的尺寸，垂直偏移以设计像素计。
+export const rooftopIntro = {
+  durationMs: 11200,
+  titleAtMs: 10600,
+  bossName: "巡空鳐",
+  shots: [
+    { image: "threshold", startMs: 0, zoom: [1.03, 1.12], offsetY: [0, 21] },
+    { image: "plaza", startMs: 1600, zoom: [1, 1.045], offsetY: [0, 4] },
+    { image: "surfacing", startMs: 3700, zoom: [1.08, 1.14], offsetY: [-20, 26] },
+    { image: "reveal", startMs: 6500, zoom: [1.08, 1], offsetY: [10, 0] },
+    { image: "overhead", startMs: 9400, zoom: [1, 1], offsetY: [0, 0] },
+  ],
+} as const;

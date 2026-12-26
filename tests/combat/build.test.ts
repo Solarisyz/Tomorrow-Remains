@@ -211,6 +211,49 @@ it("V15–16 四次模拟结算，状态继承与新局隔离", () => {
   expect(new RunState().gold).toBe(0);
 });
 
+it.each([
+  ["entrance", 120, 24, 1, 1],
+  ["stable", 140, 29, 1.15, 2],
+] as const)("教学楼直达构筑 %s", (stage, hp, atk, haste, overloadLevel) => {
+  const run = RunState.atSchoolEntry(stage);
+  expect(run.hp.state).toEqual({ current: hp, max: hp });
+  expect(run.stats.value).toMatchObject({ hp, atk, haste });
+  expect(run.slots).toMatchObject([{ id: "wave", level: 2 }, { id: "boost", level: overloadLevel }]);
+  expect(run.gold).toBe(130);
+  expect(run.openRestShop()).toBe(true);
+  expect(run.openRestShop()).toBe(false);
+});
+
+it("第一章跨区和离店继承生命、槽位、属性、金币、护盾和冷却", () => {
+  const { run } = setup("wave");
+  run.stats.set("build", { hp: 25, atk: 5 });
+  run.stats.set("boost", { haste: 0.3 }, {}, 4);
+  run.hp.resize(125);
+  run.hp.takeDamage({ amount: 28 });
+  run.shield = 12;
+  run.slots[0]!.remaining = 2.5;
+  run.slots[0]!.total = 4;
+  expect(run.clear(1, { preserveEffects: true })).toBe(true);
+  expect(run.choose(run.offerId, "gold")).toBe(true);
+  expect(run.depart(run.offerId, { preserveEffects: true })).toBe("battle");
+
+  expect(run.openRestShop()).toBe(true);
+  const openingOffer = run.offerId;
+  expect(run.buy(openingOffer, "small")).toBe(true);
+  expect(run.hp.state).toEqual({ current: 92, max: 125 });
+  expect(run.closeShop(openingOffer)).toBe(false);
+  const finalOffer = run.offerId;
+  expect(run.closeShop(finalOffer)).toBe(true);
+  expect(run.openRestShop()).toBe(true);
+  expect(run.buy(finalOffer, "small")).toBe(false);
+  expect(run.gold).toBe(100);
+  expect(run.shield).toBe(12);
+  expect(run.stats.value).toMatchObject({ atk: 29, haste: 1.3 });
+  expect(run.stats.remaining("boost")).toBe(4);
+  expect(run.slots[0]).toEqual({ id: "wave", level: 1, remaining: 2.5, total: 4 });
+  expect(run.stage).toBe(2);
+});
+
 it("V09 剑气碰墙后不命中背面目标，瞬发增益仅触发一次", () => {
   const { c, step, target } = setup("wave");
   c.skills.blocked = (p) => p.x >= 50;

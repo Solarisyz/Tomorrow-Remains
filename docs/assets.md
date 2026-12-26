@@ -188,7 +188,7 @@
 
 | 文件 | 处理和用途 |
 |---|---|
-| [opening-air.mp3](../src/assets/audio/story/opening-air.mp3) | 提升原始环境声电平并交叉淡化首尾，在开场背景下低音量循环 |
+| [opening-air.mp3](../src/assets/audio/story/opening-air.mp3) | 提升原始环境声电平并交叉淡化首尾，在序幕开场和天台登场期间低音量循环 |
 | [school-bell.mp3](../src/assets/audio/story/school-bell.mp3) | 明亮的校园广播下课铃，保留两组铃声及回响，在学园全景显现时播放一次 |
 | [campus-afternoon.mp3](../src/assets/audio/story/campus-afternoon.mp3) | KK 作曲的[《昼下がり気分》](https://opentracks.com/en/bgm/detail/4695)，用户提供的 44.1 kHz 立体声 MP3。保留原音频，移除文件内嵌封面。铃声过后淡入，循环播放至序幕结束。使用条件见 [OpenTracks 音频素材许可](https://opentracks.com/en/help/articles/license/) |
 | [phone-notice.mp3](../src/assets/audio/story/phone-notice.mp3) | 真帆发来通讯时播放一次，跟随通讯窗口亮起 |
@@ -199,16 +199,16 @@
 
 ## 稳定节点与巡空鳐登场
 
-以下六张图用于[第一章登场设计](design/rooftop-intro.md)，均为 1672 × 941 PNG。分镜 04 为用户提供的参考图，按原样归档。其余五张由 OpenAI 内置 ImageGen 生成，参考用户图与[晶化实验区地图](../src/assets/levels/floating-school-lab.png)中的造型、光照或校舍材质。按 Demo 占位素材管理，投递前核对发布许可与署名。
+以下六张图用于[第一章登场设计](design/rooftop-intro.md)，均为 1672 × 941 PNG。分镜 04 为用户提供的参考图，按原样归档。其余五张由 OpenAI 内置 ImageGen 生成，参考用户图与[晶化实验区地图](../src/assets/levels/floating-school-lab.png)中的造型、光照或校舍材质。游戏进入稳定区或天台演出时按需加载对应图片。按 Demo 占位素材管理，投递前核对发布许可与署名。
 
 | 文件 | 用途 |
 |---|---|
-| [stable-node-map.png](../art/reference/rooftop-intro/stable-node-map.png) | 资源键 `stable-node-map`，供主菜单稳定区预览运行时按需加载。包含通信终端、补给柜与天台楼梯 |
+| [stable-node-map.png](../art/reference/rooftop-intro/stable-node-map.png) | 资源键 `stable-node-map`，用作稳定区地图和通讯背景。包含通讯终端、补给柜与天台楼梯 |
 | [01-rooftop-threshold.png](../art/reference/rooftop-intro/01-rooftop-threshold.png) | 凛跨过门槛 |
 | [02-cloud-plaza.png](../art/reference/rooftop-intro/02-cloud-plaza.png) | 展翼前的空旷云上广场 |
 | [03-ray-surfacing.png](../art/reference/rooftop-intro/03-ray-surfacing.png) | 巡空鳐露出翼尖 |
 | [04-sky-ray-reveal.png](../art/reference/rooftop-intro/04-sky-ray-reveal.png) | 巡空鳐完全展翼，用户参考原图 |
-| [05-rooftop-battle-view.png](../art/reference/rooftop-intro/05-rooftop-battle-view.png) | 俯视构图与开战站位参考 |
+| [05-rooftop-battle-view.png](../art/reference/rooftop-intro/05-rooftop-battle-view.png) | 登场演出的俯视定格及后续战斗的站位参考 |
 | [preview.html](../art/reference/rooftop-intro/preview.html) | 在浏览器离线播放五镜预演，静音 |
 
 ### 图像生成提示词

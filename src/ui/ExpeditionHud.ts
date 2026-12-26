@@ -82,15 +82,6 @@ export class ExpeditionHud {
     }
   }
 
-  showRest(confirm: () => void): void {
-    const panel = this.dialog("教学楼休息站", "选择一项整备。当前选项为占位。", 244);
-    panel.add([
-      this.fixedButton(473, 152, "检查补给", confirm, true),
-      this.fixedButton(640, 152, "整理装备", confirm),
-      this.fixedButton(807, 152, "校准终端", confirm),
-    ]);
-  }
-
   showPause(resume: () => void, restart: () => void, menu: () => void, stats?: () => void): void {
     const restartLabel = stats ? "重新出勤" : "从入口重开";
     const panel = this.dialog("调查暂停", "Esc 继续   ·   T " + restartLabel + "   ·   M 返回主菜单", 244);
