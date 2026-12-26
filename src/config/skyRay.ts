@@ -25,12 +25,12 @@ export const skyRay = {
   },
   pillar: { delay: 2.6, speed: 307, duration: 2.15, landing: 348, pushTime: 0.18 },
   tide: {
-    petals: 8, halfAngle: Math.PI / 18, flash: 0.24, damage: 19, recovery: 1.4,
+    petals: 4, flash: 0.24, damage: 19, recovery: 1.4,
     waves: [
-      { inner: 356, outer: 484, warning: 1.85 },
-      { inner: 245, outer: 357, warning: 1.42 },
-      { inner: 114, outer: 244, warning: 1.32 },
-      { inner: 44, outer: 133, warning: 1.12 },
+      { inner: 356, outer: 460, halfAngle: 20 * Math.PI / 180, warning: 1.85 },
+      { inner: 245, outer: 357, halfAngle: 20 * Math.PI / 180, warning: 1.42 },
+      { inner: 114, outer: 270, halfAngle: 14 * Math.PI / 180, warning: 1.32 },
+      { inner: 24, outer: 260, halfAngle: 30 * Math.PI / 180, warning: 1.12 },
     ],
   },
 } as const;

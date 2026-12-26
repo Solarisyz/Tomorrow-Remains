@@ -91,11 +91,13 @@ export class SkyRayView {
       veil = paintPillar(this.light.context, c.canvas, this.body.y, this.body.displayWidth, p);
       this.light.refresh();
     }
-    this.shadow.setAlpha(0.29 * (1 - veil * 0.88));
+    // 最后两波的安全瓣在翼下，末波进一步淡化本体和投影，露出边界。
+    const nearTide = (action === "warn" || action === "shock") && b.wave >= tide.waves.length - 2;
+    const finalTide = nearTide && b.wave === tide.waves.length - 1;
+    this.shadow.setAlpha((finalTide ? 0.12 : 0.29) * (1 - veil * 0.88));
     if (time < this.flashUntil) this.body.setTintFill(ivory);
     else this.body.clearTint();
-    // 最后两波要能看清身下的安全瓣。
-    this.body.setAlpha((action === "warn" || action === "shock") && b.wave >= 2 ? 0.56 : 1);
+    this.body.setAlpha(finalTide ? 0.38 : nearTide ? 0.56 : 1);
     const { key } = featherStyles[b.phase];
     b.feathers.forEach(({ point, angle }, i) => {
       const shard = this.shards[i] ??= this.scene.add.image(0, 0, key)
@@ -204,12 +206,11 @@ export class SkyRayView {
   private tide() {
     const { wave, action, progress: p } = this.ray;
     const g = this.floor;
-    const { inner: a, outer: b } = tide.waves[wave];
+    const { inner: a, outer: b, halfAngle: h } = tide.waves[wave];
     const flash = action === "shock";
     const alpha = flash ? 0.77 : 0.24 + p*0.31;
     const color = flash ? 0xff6529 : 0xc52652;
-    const h = tide.halfAngle;
-    // 一块内盘、一个外环与八个间隙共同填满危险面。安全瓣边缘与脚底判定同源。
+    // 内盘、外环和四处瓣间隙共同填满危险面。边界和伤害判定使用同一组角度。
     g.fillStyle(color, alpha).fillPoints(ring(a), true);
     for (let i = 0; i < tide.petals; i++) {
       const t = i*spacing + rotation(wave);

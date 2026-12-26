@@ -4,7 +4,8 @@ import { roof, skyRay } from "../config/skyRay";
 const { center, perspective, projection } = roof;
 const { tide } = skyRay;
 export const spacing = 2 * Math.PI / tide.petals;
-export const rotation = (wave: number) => (wave % 2) * spacing / 2;
+// 斜向与正向的四个安全瓣交替出现。
+export const rotation = (wave: number) => wave % 2 === 0 ? spacing / 2 : 0;
 export const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 export const angleTo = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x);
 export const along = (a: Point, angle: number, length: number) =>
@@ -30,9 +31,9 @@ export function constrain(p: Point, min = 0, max: number = roof.edge) {
 
 export function safeInWave(p: Point, wave: number) {
   const { r, angle } = polar(p);
-  const { inner, outer } = tide.waves[wave];
+  const { inner, outer, halfAngle } = tide.waves[wave];
   const turn = angle - rotation(wave);
-  return r >= inner && r <= outer && Math.abs(turn - Math.round(turn / spacing) * spacing) <= tide.halfAngle;
+  return r >= inner && r <= outer && Math.abs(turn - Math.round(turn / spacing) * spacing) <= halfAngle;
 }
 
 // 直线截到护栏前，不用终点的径向投影改变掠击方向。
