@@ -323,12 +323,30 @@ describe("归心、落光和潮汐", () => {
     }
   });
 
-  it("八瓣逐波错位，基础步速可从任意上一瓣边缘到达下一瓣中心", () => {
+  it("每波只保留四瓣，正向与斜向交替，瓣间仍有危险区", () => {
+    expect(tide.petals).toBe(4);
+    tide.waves.forEach(({ inner, outer, halfAngle }, wave) => {
+      const radius = (inner + outer) / 2;
+      for (let i = 0; i < tide.petals; i++) {
+        const center = rotation(wave) + i * spacing;
+        for (const sign of [-1, 1]) {
+          expect(safeInWave(floorPoint(radius, center + sign * (halfAngle - 0.01)), wave)).toBe(true);
+          expect(safeInWave(floorPoint(radius, center + sign * (halfAngle + 0.01)), wave)).toBe(false);
+        }
+        expect(safeInWave(floorPoint(radius, center + spacing / 2), wave)).toBe(false);
+      }
+    });
+  });
+
+  it("四瓣逐波错位，基础步速可从任意上一瓣边缘到达下一瓣中心", () => {
     const travel = (a: number,b: number) => Math.max(a,b)+(Math.SQRT2-1)*Math.min(a,b);
-    tide.waves.forEach(({inner,outer,warning},i) => {
+    tide.waves.forEach(({inner,outer,halfAngle,warning},i) => {
       if (i<2) expect(inner).toBeGreaterThan(roof.inner);
       const prev = tide.waves[i-1];
-      if (prev) expect(outer).toBeLessThan(prev.outer);
+      if (prev) {
+        expect(outer).toBeLessThan(prev.outer);
+        expect(halfAngle + prev.halfAngle).toBeLessThan(spacing / 2);
+      }
       let longest = 0;
       for (let k=0;k<128;k++) {
         const angle = k*2*Math.PI/128;
@@ -344,7 +362,6 @@ describe("归心、落光和潮汐", () => {
       }
       expect(longest / initial.speed).toBeLessThan(warning - 0.12);
     });
-    expect(tide.halfAngle*2).toBeLessThan(spacing/2);
   });
 
   it("重试独立保留登顶时的血量、技能与临时状态", () => {
