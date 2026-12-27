@@ -8,6 +8,7 @@ import { chapterOne, rooftopEnding, schoolArrival, skyGardenArrival, stableNodeC
 import { StoryAudio } from "../story/StoryAudio";
 import { label, palette } from "../ui/academyWidgets";
 import { StoryDialogue } from "../ui/StoryDialogue";
+import type { FloatingSchoolArrival } from "./FloatingSchoolScene";
 import { RooftopEpilogue } from "./RooftopEpilogue";
 import { sceneKeys } from "./sceneKeys";
 
@@ -23,6 +24,7 @@ type StoryStart = {
   section?: keyof typeof sections;
   run?: ExpeditionRun;
   music?: SchoolMusic;
+  entranceReturn?: Point;
   stableReturn?: Point;
   resumeGarden?: () => void;
 };
@@ -35,6 +37,7 @@ export class StoryScene extends Phaser.Scene {
   private background?: Phaser.GameObjects.Image;
   private script: readonly StoryEvent[] = chapterOne;
   private run?: ExpeditionRun;
+  private entranceReturn?: Point;
   private stableReturn?: Point;
   private resumeGarden?: () => void;
   private nextIndex = 0;
@@ -47,9 +50,10 @@ export class StoryScene extends Phaser.Scene {
     super(sceneKeys.story);
   }
 
-  init({ section, run, music, stableReturn, resumeGarden }: StoryStart = {}): void {
+  init({ section, run, music, entranceReturn, stableReturn, resumeGarden }: StoryStart = {}): void {
     this.script = section ? sections[section] : chapterOne;
     this.run = run;
+    this.entranceReturn = entranceReturn;
     this.stableReturn = stableReturn;
     this.schoolMusic = music;
     this.resumeGarden = resumeGarden;
@@ -204,12 +208,10 @@ export class StoryScene extends Phaser.Scene {
           }
           const music = this.schoolMusic;
           this.schoolMusic = undefined;
-          this.scene.start(sceneKeys.floatingSchool, {
-            stage: event.destination === "stableNode" ? "stable" : "corridor",
-            run: this.run,
-            music,
-            stableReturn: this.stableReturn,
-          });
+          const arrival: FloatingSchoolArrival = event.destination === "stableNode"
+            ? { stage: "stable", stableReturn: this.stableReturn }
+            : { stage: "entrance", entranceReturn: this.entranceReturn ?? floatingSchool.entrance.spawn };
+          this.scene.start(sceneKeys.floatingSchool, { run: this.run, music, ...arrival });
         }));
         break;
     }

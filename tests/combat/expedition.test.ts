@@ -12,13 +12,13 @@ function opening(start: "garden" | "school" = "garden") {
   return run;
 }
 
-it("六张战斗地图恰好四次结算，途中切图和重复提交不增加收益", () => {
+it("庭院三关和教学楼两关各结算一次奖励与共鸣，第五次后才进入 Boss 阶段", () => {
   const run = opening();
   expect(gardenRewards).toHaveLength(skyGardenMaps.length);
   const route = [...gardenRewards, schoolRewards.corridor, schoolRewards.classroom, schoolRewards.lab];
-  expect(route).toEqual([1, null, 2, 3, null, 4]);
+  expect(route).toEqual([1, 2, 3, 4, null, 5]);
   expect([schoolRewards.entrance, schoolRewards.stable]).toEqual([null, null]);
-  let shops = 0;
+  let rewards = 0;
   for (const reward of route) {
     run.resetEncounter();
     if (reward !== null) {
@@ -27,32 +27,46 @@ it("六张战斗地图恰好四次结算，途中切图和重复提交不增加�
       const token = run.offerId;
       expect(run.choose(token, "atk")).toBe(true);
       expect(run.choose(token, "gold")).toBe(false);
-      expect(run.phase).toBe("shop");
-      shops++;
-      const shop = run.offerId;
-      expect(run.depart(shop)).toBe(reward === 4 ? "boss" : "battle");
-      expect(run.depart(shop)).toBeUndefined();
+      expect(run.canAttune).toBe(true);
+      const path = reward <= 3 ? "star" : "shade";
+      const before = run.ranks[path];
+      const attunement = run.offerId;
+      expect(run.attune(attunement, path)).toBe(true);
+      expect(run.ranks[path]).toBe(before + 1);
+      expect(run.attune(run.offerId, path)).toBe(false);
+      expect(run.depart(attunement)).toBeUndefined();
+      const departure = run.offerId;
+      expect(run.depart(departure)).toBe(reward === 5 ? "boss" : "battle");
+      expect(run.depart(departure)).toBeUndefined();
       expect(run.clear(reward)).toBe(false);
+      rewards++;
     }
-    expect(run.gold).toBe(30 * shops);
+    expect(run.gold).toBe(30 * rewards);
   }
-  expect(shops).toBe(4);
-  expect(run.gold).toBe(120);
+  expect(rewards).toBe(5);
+  expect(run.ranks).toEqual({ blade: 0, star: 4, shade: 2 });
+  expect(run.gold).toBe(150);
   expect(run.phase).toBe("boss");
-  expect(run.clear(5)).toBe(false);
+  expect(run.clear(6)).toBe(false);
 });
 
 it("通讯与切图重建控制器，保留双槽等级、生命上限、伤势、金币和防御", () => {
   const run = opening();
   run.clear(1);
   expect(run.choose(run.offerId, { id: "dash" })).toBe(true);
+  expect(run.attune(run.offerId, "shade")).toBe(true);
+  expect(run.depart(run.offerId)).toBe("battle");
+  for (const stage of [2, 3]) {
+    expect(run.clear(stage)).toBe(true);
+    expect(run.choose(run.offerId, stage === 2 ? "atk" : "gold")).toBe(true);
+    expect(run.attune(run.offerId, "star")).toBe(true);
+    expect(run.depart(run.offerId)).toBe("battle");
+  }
+  expect(run.openRestShop()).toBe(true);
   run.swap();
-  run.depart(run.offerId);
-  run.clear(2);
-  expect(run.choose(run.offerId, "gold")).toBe(true);
   run.stock = ["chip"];
   expect(run.buy(run.offerId, "chip", { id: "wave" })).toBe(true);
-  run.depart(run.offerId);
+  expect(run.closeShop(run.offerId)).toBe(true);
   run.stats.set("module", { hp: 25, def: 25 });
   run.hp.resize(run.stats.value.hp, 25);
   run.hp.takeDamage({ amount: 20 });
@@ -63,7 +77,7 @@ it("通讯与切图重建控制器，保留双槽等级、生命上限、伤势�
     run.resetEncounter();
     const c = new CombatController(undefined, run);
     expect(c.run.hp.state, area).toEqual({ max: 145, current: 125 });
-    expect(c.run.gold).toBe(30);
+    expect(c.run.gold).toBe(60);
     expect(c.run.slots).toEqual([
       { id: "dash", level: 1, remaining: 0, total: 0 },
       { id: "wave", level: 2, remaining: 0, total: 0 },
@@ -79,26 +93,27 @@ it("通讯与切图重建控制器，保留双槽等级、生命上限、伤势�
   expect(run.hp.state.current).toBe(122);
 });
 
-it("教学楼直达免费抽取，不补发前两次奖励，稳定区预览不进入强化流程", () => {
+it("教学楼直达免费抽取，不补发庭院三次奖励，稳定区预览不进入强化流程", () => {
   const run = opening("school");
-  expect(run.stage).toBe(3);
+  expect(run.stage).toBe(4);
   expect(run.clear(1)).toBe(false);
   expect(run.gold).toBe(0);
-  for (const stage of [3, 4]) {
+  for (const stage of [4, 5]) {
     expect(run.clear(stage)).toBe(true);
-    run.choose(run.offerId, "atk");
-    run.depart(run.offerId);
+    expect(run.choose(run.offerId, "atk")).toBe(true);
+    expect(run.attune(run.offerId, "shade")).toBe(true);
+    expect(run.depart(run.offerId)).toBe(stage === 4 ? "battle" : "boss");
   }
   expect(run.gold).toBe(60);
   expect(run.phase).toBe("boss");
   const preview = new ExpeditionRun("stable", () => 0);
-  expect(preview.stage).toBe(5);
+  expect(preview.stage).toBe(6);
   expect(preview.phase).toBe("opening");
   expect(preview.choices).toHaveLength(3);
   expect(preview.choose(preview.offerId, { id: preview.choices[0] })).toBe(true);
   expect(preview.phase).toBe("boss");
   expect(preview.gold).toBe(0);
-  expect(preview.clear(5)).toBe(false);
+  expect(preview.clear(6)).toBe(false);
 });
 
 it("退出使旧商店失效，新出勤不继承金币、增益、生命损失和技能", () => {

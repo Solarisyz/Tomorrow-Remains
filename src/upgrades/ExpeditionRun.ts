@@ -2,15 +2,15 @@ import type { SchoolStage } from "../config/floatingSchool";
 import { gardenCombat } from "../config/skyGarden";
 import { RunState } from "./RunState";
 
-// 地图编号与奖励阶段独立。花廊和教室只开门，不发奖励。
-export const gardenRewards = [1, null, 2] as const;
+// 地图编号与奖励阶段独立。教学楼的失重教室只开放出口。
+export const gardenRewards: readonly number[] = [1, 2, 3];
 export const schoolRewards = {
-  entrance: null, corridor: 3, classroom: null, lab: 4, stable: null,
+  entrance: null, corridor: 4, classroom: null, lab: 5, stable: null,
 } as const satisfies Record<SchoolStage, number | null>;
 
 export class ExpeditionRun extends RunState {
   constructor(readonly start: "garden" | "school" | "stable" = "garden", random = Math.random) {
-    super(random, true);
+    super(random, true, schoolRewards.lab);
     const extra = gardenCombat.health - this.stats.value.hp;
     this.stats.set("garden", { hp: extra });
     this.hp.resize(gardenCombat.health, Math.max(0, extra));

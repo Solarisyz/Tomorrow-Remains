@@ -13,7 +13,6 @@ export interface Equipped {
   total: number;
 }
 type Phase = "opening" | "battle" | "reward" | "shop" | "boss" | "ended";
-const lastRewardStage = 4;
 export interface Selection {
   id: Skill;
   slot?: number;
@@ -46,7 +45,11 @@ export class RunState {
     return [this.runId, this.stage, this.phase, this.serial].join("/");
   }
 
-  constructor(private readonly random = Math.random, readonly openingGift = false) {
+  constructor(
+    private readonly random = Math.random,
+    readonly openingGift = false,
+    private readonly lastRewardStage = 4,
+  ) {
     this.choices = openingGift
       ? paths.map(path => this.sample(skillIds.filter(id => affinity[id] === path), 1)[0])
       : this.draw();
@@ -159,7 +162,7 @@ export class RunState {
     this.serial++;
     if (this.phase === "opening") {
       if (this.openingGift && typeof choice === "object") this.setRanks({ ...this.levels, [affinity[choice.id]]: 1 });
-      this.phase = this.stage > lastRewardStage ? "boss" : "battle";
+      this.phase = this.stage > this.lastRewardStage ? "boss" : "battle";
     } else {
       this.pending = true;
       this.phase = "shop";
@@ -300,7 +303,7 @@ export class RunState {
     if (this.phase !== "shop" || offer !== this.offerId || this.restReturnPhase) return;
     this.clearShop();
     this.resetEncounter();
-    this.phase = ++this.stage > lastRewardStage ? "boss" : "battle";
+    this.phase = ++this.stage > this.lastRewardStage ? "boss" : "battle";
     return this.phase;
   }
 

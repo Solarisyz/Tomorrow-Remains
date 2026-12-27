@@ -135,13 +135,15 @@
 | [GardenSporeVolleys.ts](../src/enemies/GardenSporeVolleys.ts) | 管理已射出的孢子。每轮最多结算一次，已射出的孢子在施放者死亡后仍可飞行，清场或结算时收回 |
 | [ExpeditionHud.ts](../src/ui/ExpeditionHud.ts) | 空中庭院和教学楼共用的区域、波次、目标提示及弹窗。短字幕沿用章节数据，按台词类型呈现姓名签及正文 |
 
-[ExpeditionRun](../src/upgrades/ExpeditionRun.ts) 扩展 `RunState`，记录本局起点。地图编号用于加载地形，`run.stage` 标识强化进度。庭院的东侧入口、失重观测露台和教学楼的断裂走廊、晶化实验区依次调用 `clear(1…4)`。花廊和教室直接开放出口。确认共鸣后立即调用 `depart(offerId)` 核销当前奖励，第四次强化后进入 `boss` 阶段，完成稳定区通讯即可前往天台。死亡、重开和返回菜单会终止旧出勤，重新出勤创建独立实例。
+[ExpeditionRun](../src/upgrades/ExpeditionRun.ts) 扩展 `RunState`，记录本局起点。地图编号用于加载地形，`run.stage` 标识强化进度。东侧入口、悬空花廊、失重观测露台、断裂走廊和晶化实验区依次调用 `clear(1…5)`。失重教室直接开放出口。确认共鸣后立即调用 `depart(offerId)` 核销当前奖励，第五次强化后进入 `boss` 阶段，完成稳定区通讯即可前往天台。死亡、重开和返回菜单会终止旧出勤，重新出勤创建独立实例。
 
 [ExpeditionCombat](../src/combat/ExpeditionCombat.ts) 在每张地图创建共享战斗控制器、结算器和表现层。场景提供可见目标、地形阻挡和敌人识别。伤害通过 `DamageResolver` 与 `run.receiveDamage` 结算，生命值只写入 `run.hp`，护盾完全吸收时不会受伤硬直。`run.shieldRemaining` 按战斗时间倒计时，到期直接清空护盾。碎晶分支仅在时限内被攻击耗尽护盾且角色存活时追加伤害。按攻击和技能锁定方向，已脱离角色的月牙继续检测命中。顿帧期间不采样输入，暂停期间物理、补间和战斗时钟同时冻结。
 
 普攻与技能使用地图通行数据。障碍破坏后，寻路与技能阻挡都读取新地砖。异种与孢子将伤害量、来源 ID 和命中方向所需的世界坐标交给出勤伤害结算。首段推开异种后，已锁定的攻击方向继续保留，预警和剩余冲刺路径从新位置按地形截停。棱镜卫士举盾时，正面命中减伤并抵抗击退与硬直。场景退出时，异种物理体随场景释放，击退监听随之注销。
 
 `CombatView` 通过 `CombatFeedback` 同步角色和剑身，`BuildPanel` 负责初始技能、共鸣奖励和商店。
+
+[WaypointMarker](../src/ui/WaypointMarker.ts) 为庭院和教学楼绘制同一套场景内标记，使用蓝色箭头、绿色十字和紫色信号区分传送、休息和通讯。场景控制传送箭头的显示与转场时机，角色进入开放锚点的范围即触发转场。
 
 镜头随角色平滑移动，输入层通过主镜头换算鼠标世界坐标，HUD 和弹窗固定在视口。暂停时冻结物理、战斗计时、镜头与补间，清空玩家输入。场景关闭时注销输入监听，Phaser 释放场景对象、补间及碰撞器。空中庭院的 `T` 从第一张地图重新出勤，训练营的 `T` 重开训练。两处均可用 `M` 返回主菜单。
 
@@ -153,13 +155,13 @@
 
 ## 悬浮教学楼
 
-[FloatingSchoolScene.ts](../src/scenes/FloatingSchoolScene.ts) 接收前一区域传入的 `ExpeditionRun`。菜单直达按入口设置强化起点并开放免费初选。教学楼入口和稳定区使用同一套 `BuildPanel` 与金币交易规则。教学楼入口关店后通过 `schoolArrival` 播放通讯，再进入断裂走廊。稳定区光点通过 `stableNode` 播放通讯，返回后直接显示天台入口。通讯前后均可在右下角休息站按 `F` 开店，关店后回到稳定区，天台入口状态不变。`StoryScene` 在通讯结束时交回同一份 `RunState` 和音乐。
+[FloatingSchoolScene.ts](../src/scenes/FloatingSchoolScene.ts) 接收前一区域传入的 `ExpeditionRun`。菜单直达按入口设置强化起点并开放免费初选。教学楼入口和稳定区使用同一套 `BuildPanel` 与金币交易规则。教学楼入口首次关店后播放 `schoolArrival`，返回前坪时开放正门锚点。稳定区按 `F` 触发 `stableNode` 通讯，返回后开放东北楼梯前的锚点。两处关店后均可保留库存重新进入。`StoryScene` 在通讯结束时交回同一份 `RunState`、音乐与通讯前的角色位置。
 
 [floatingSchool.ts](../src/config/floatingSchool.ts) 定义单屏图片、地面边界、静态障碍、交互点和异种编组。[FloatingSchoolMap.ts](../src/levels/FloatingSchoolMap.ts) 按设计画布像素配置 Arcade 边界与碰撞。[SchoolTerrain.ts](../src/levels/SchoolTerrain.ts) 从同一组碰撞矩形生成可绕行的拐点，供寻路、视线及攻程截停使用。
 
 [SchoolEncounter.ts](../src/enemies/SchoolEncounter.ts) 管理教学楼出生预警、存活计数和波次，复用庭院的敌群警戒、错峰与命中结算。两个大场景通过 [GardenBattlefield.ts](../src/levels/GardenBattlefield.ts) 向敌人提供寻路和攻击路径。棱镜卫士使用同一异种状态机，独立配置举盾减伤、锁向盾击和后摇。玩家攻击来源由出勤场景传入，沿用现有伤害请求。
 
-地图图像按进入的地图加载。教学楼通过 `CombatController` 和 `CombatView` 接入技能、属性和受击结算。交互由角色中心到交互点的距离触发。断裂走廊与晶化实验区确认共鸣后自动开放出口。失重教室清场后开放出口。实验区同时加载闭合底图和裂隙图层，入场只显示传送台。确认共鸣后，裂隙图层与单一 `goal` 锚点在 400 毫秒内同步淡入。靠近并按一次 `F`，画面淡出并沿 `next` 进入稳定区，同时传递本局状态和配乐。暂停、强化和商店冻结战斗时钟和 Arcade Physics，剧情期间角色效果计时保持暂停。场景关闭时注销键鼠监听，由 Phaser 释放场景碰撞器及特效。
+地图图像按进入的地图加载。教学楼通过 `CombatController` 和 `CombatView` 接入技能、属性和受击结算。休息站和通讯使用原有按键范围，传送使用独立的踏入范围。断裂走廊与晶化实验区确认共鸣后自动开放出口。失重教室清场后开放出口。实验区同时加载闭合底图和裂隙图层，入场只显示传送台。确认共鸣后，裂隙图层与单一 `goal` 锚点在 400 毫秒内同步淡入。走到锚点上，画面淡出并沿 `next` 进入稳定区，同时传递本局状态和配乐。暂停、强化和商店冻结战斗时钟和 Arcade Physics，剧情期间角色效果计时保持暂停。场景关闭时注销键鼠监听，由 Phaser 释放场景碰撞器及特效。
 
 [SchoolMusic.ts](../src/core/SchoolMusic.ts) 管理一轮教学楼调查的音乐实例和相对增益。教学楼入口、三张战斗地图、稳定区和通讯在转场时交接同一个实例，保留播放位置。通讯提示期间的短暂降音按音效实际时长计算。音乐跟随教学楼暂停和继续，出勤失败后淡出，重开或返回主菜单时释放。增益以战斗音量为基准，并受背景音乐滑块控制。
 

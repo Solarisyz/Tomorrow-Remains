@@ -105,7 +105,7 @@ export const skyGardenMaps: readonly GardenMap[] = [
     entry: [7, 8],
     exit: [15, 1],
     waves: [
-      // The clusters share the tutorial encounter once one of them spots the player.
+      // 东侧入口首波在东西两侧出生，共用同一个警戒组。
       [
         [["d", 5, 4], ["d", 6, 4], ["d", 5, 5],
           ["d", 12, 4], ["d", 13, 4]],

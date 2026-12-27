@@ -22,8 +22,9 @@ import { GardenMonster } from "../enemies/GardenMonster";
 import { GardenSporeVolleys } from "../enemies/GardenSporeVolleys";
 import { SkyGardenMap } from "../levels/SkyGardenMap";
 import { PlaceholderPlayer } from "../player/PlaceholderPlayer";
-import { skyGardenDialogue, type StoryLine } from "../story/chapterOne";
+import { skyGardenExitLine } from "../story/chapterOne";
 import { ExpeditionHud } from "../ui/ExpeditionHud";
+import { createWaypointMarker } from "../ui/WaypointMarker";
 import { WeaponMount } from "../weapons/WeaponMount";
 import { sceneKeys } from "./sceneKeys";
 
@@ -33,13 +34,11 @@ type Stage = { stage?: number; run?: ExpeditionRun; fromPrologue?: boolean };
 export class SkyGardenScene extends Phaser.Scene {
   private stage = 0;
   private phase: Phase = "warning";
-  private fromPrologue = false;
   private wave = 0;
   private timeMs = 0;
   private deadline = 0;
   private paused = false;
   private leaving = false;
-  private tutorial = 0;
   private captionUntil = 0;
   private monsters: GardenMonster[] = [];
   private cadence = new GardenAttackCadence();
@@ -56,7 +55,7 @@ export class SkyGardenScene extends Phaser.Scene {
   private monstersGroup!: Phaser.Physics.Arcade.Group;
   private spores!: GardenSporeVolleys;
   private grounds!: Phaser.GameObjects.Graphics;
-  private exitName!: Phaser.GameObjects.Text;
+  private exitMarker!: Phaser.GameObjects.Graphics;
   private audio!: AudioManager;
   private battleMusic?: Phaser.Sound.BaseSound;
 
@@ -72,14 +71,12 @@ export class SkyGardenScene extends Phaser.Scene {
 
   create(data: Stage = {}): void {
     this.stage = data.stage ?? 0;
-    this.fromPrologue = this.stage === 0 && !data.run && data.fromPrologue === true;
     this.wave = 0;
     this.timeMs = 0;
     this.audio = new AudioManager(this, "music");
     this.battleMusic = undefined;
     this.paused = false;
     this.leaving = false;
-    this.tutorial = 0;
     this.captionUntil = 0;
     this.monsters = [];
     const { name, tiles, entry } = this.stageMap;
@@ -99,11 +96,7 @@ export class SkyGardenScene extends Phaser.Scene {
     this.physics.add.collider(this.player.collider, this.map.walls);
     this.physics.add.collider(this.monstersGroup, this.map.walls);
     this.grounds = this.add.graphics().setDepth(-3);
-    const gate = gardenCenter(this.stageMap.exit);
-    this.exitName = this.add.text(gate.x, gate.y - 12, this.lastStage ? "教学楼通路" : "通往下一区域", {
-      color: "#ebfdff", backgroundColor: "#183951", fontFamily: "Microsoft YaHei, sans-serif",
-      fontSize: "13px", padding: { x: 8, y: 4 },
-    }).setOrigin(0.5, 1).setDepth(6).setVisible(false);
+    this.exitMarker = createWaypointMarker(this, gardenCenter(this.stageMap.exit), "travel").setVisible(false);
     this.hud = new ExpeditionHud(this, name, `空中庭院    ${this.stage + 1} / ${skyGardenMaps.length}`);
     this.controls = new InputManager(this);
     this.battle = new ExpeditionCombat(this, this.run, this.player, this.weapon, this.controls, {
@@ -121,7 +114,7 @@ export class SkyGardenScene extends Phaser.Scene {
       .on(`keydown-${restartKey}`, this.restart, this).on("keydown-M", this.menu, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this);
     this.cameras.main.fadeIn(300, 27, 66, 94);
-    if (this.fromPrologue) {
+    if (this.stage === 0 && !data.run && data.fromPrologue) {
       this.playArrivalRun();
       return;
     }
@@ -174,14 +167,13 @@ export class SkyGardenScene extends Phaser.Scene {
     this.physics.world.resume();
     if (this.phase === "reward") {
       this.phase = "exit";
-      this.exitName.setVisible(true);
-      this.hud.setPrompt(this.lastStage ? "前往北侧教学楼通路" : "前往发光的区域出口");
+      this.exitMarker.setVisible(true);
+      this.tweens.add({ targets: this.exitMarker, scale: { from: 0.88, to: 1 }, duration: 250, ease: "Cubic.Out" });
       this.hud.setStatus("出口已开启");
-      if (this.lastStage) this.showCaption(skyGardenDialogue.exit, 6500);
-      else if (this.stage === 0 && !this.fromPrologue) this.showCaption(skyGardenDialogue.echo, 4300);
-    } else {
-      this.hud.setPrompt("W A S D 移动与转向   ·   左键朝鼠标挥剑   ·   Space / Shift 闪避");
-      if (!this.fromPrologue) this.showCaption(skyGardenDialogue.entry, 4700);
+      if (this.lastStage) {
+        this.hud.setCaption(skyGardenExitLine);
+        this.captionUntil = this.timeMs + 6500;
+      }
     }
   }
 
@@ -201,9 +193,7 @@ export class SkyGardenScene extends Phaser.Scene {
     if (this.phase === "reward" || this.phase === "failed" || this.phase === "complete") return;
     this.centerCamera(1 - Math.exp(-delta / gardenCameraLagMs));
     this.battle.update(Math.min(delta / 1000, combatConfig.maxDelta), this.timeMs);
-    this.updateTutorial();
     this.grounds.clear();
-    this.drawExit();
 
     if (this.phase === "warning") {
       if (this.timeMs >= this.deadline) this.spawnWave();
@@ -316,39 +306,8 @@ export class SkyGardenScene extends Phaser.Scene {
     this.phase = "reward";
     this.physics.world.pause();
     this.hud.setCaption();
-    const reward = gardenRewards[this.stage];
-    if (reward === null) {
-      this.continueInvestigation();
-      return;
-    }
-    if (!this.run.clear(reward)) throw Error("庭院强化阶段与出勤进度不符");
+    if (!this.run.clear(gardenRewards[this.stage])) throw Error("庭院强化阶段与出勤进度不符");
     this.panel.reward();
-  }
-
-  private drawExit(): void {
-    const { x, y } = gardenCenter(this.stageMap.exit);
-    const open = this.phase === "exit";
-    const pulse = open ? 0.65 + 0.25 * Math.sin(this.timeMs / 190) : 0.38;
-    const color = open ? 0x087e86 : 0x557391;
-    this.grounds.fillStyle(open ? 0x66f9e2 : 0x7da3bd, pulse).fillCircle(x, y, 23);
-    this.grounds.lineStyle(3, color, 0.88).strokeCircle(x, y, 23);
-    this.grounds.lineStyle(3, color).lineBetween(x - 9, y + 4, x, y - 6).lineBetween(x, y - 6, x + 9, y + 4);
-  }
-
-  private updateTutorial(): void {
-    if (this.stage !== 0 || this.phase === "exit" || this.tutorial === 2) return;
-    if (this.wave === 1) {
-      this.tutorial = 2;
-      this.hud.setPrompt("晶爪兽会沿红线冲刺   ·   横移或按 Space 闪避");
-    } else if (this.tutorial === 0 && this.timeMs >= 5400) {
-      this.tutorial = 1;
-      this.hud.setPrompt("鼠标指向异种，逐次点击左键连击   ·   横移躲开浮游体的橙色弹撞路线");
-    }
-  }
-
-  private showCaption(line: StoryLine, duration: number): void {
-    this.hud.setCaption(line);
-    this.captionUntil = this.timeMs + duration;
   }
 
   private advance(): void {
@@ -373,6 +332,8 @@ export class SkyGardenScene extends Phaser.Scene {
     this.battle.stop();
     this.physics.world.pause();
     this.grounds.clear();
+    this.exitMarker.setVisible(false);
+    this.hud.setCaption();
     this.hud.setPrompt("");
     this.hud.setStatus(success ? "数据已上传" : "出勤中止");
     this.hud.showGardenResult(success, this.restart, this.menu, this.enterSchool);

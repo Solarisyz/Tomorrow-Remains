@@ -13,7 +13,7 @@ export type StoryEvent =
   | { type: "hold"; durationMs: number; caption?: string }
   | { type: "connect"; leadInMs?: number }
   | { type: "endingShot"; image: "notice" | "pickup" | "answer" | "return"; durationMs: number }
-  | { type: "end"; destination: "skyGarden" | "gardenBattle" | "floatingSchool" | "stableNode" | "chapterComplete" };
+  | { type: "end"; destination: "skyGarden" | "gardenBattle" | "schoolEntrance" | "stableNode" | "chapterComplete" };
 
 export const chapterOne: readonly StoryEvent[] = [
   { type: "background", image: "opening", transition: "fadeIn", sound: "air" },
@@ -36,16 +36,14 @@ export const chapterOne: readonly StoryEvent[] = [
   { type: "end", destination: "skyGarden" },
 ];
 
-export const skyGardenDialogue = {
-  entry: { kind: "comms", speaker: "maho", text: "返航锚连接正常。前面有几只浮游体，注意安全。" },
-  echo: { kind: "dialogue", speaker: "rin", text: "共鸣残响？这里的以太浓度还挺高嘛。" },
-  exit: { kind: "dialogue", speaker: "rin", text: "老师，庭院后面什么时候多了一栋楼？" },
-} as const satisfies Record<string, StoryLine>;
+export const skyGardenExitLine: StoryLine = {
+  kind: "dialogue", speaker: "rin", text: "老师，庭院后面什么时候多了一栋楼？",
+};
 
 export const skyGardenArrival: readonly StoryEvent[] = [
   { type: "connect" },
-  { type: "line", line: skyGardenDialogue.entry },
-  { type: "line", line: skyGardenDialogue.echo },
+  { type: "line", line: { kind: "comms", speaker: "maho", text: "返航锚连接正常。前面有几只浮游体，注意安全。" } },
+  { type: "line", line: { kind: "dialogue", speaker: "rin", text: "共鸣残响？这里的以太浓度还挺高嘛。" } },
   { type: "end", destination: "gardenBattle" },
 ];
 
@@ -56,7 +54,7 @@ export const schoolArrival: readonly StoryEvent[] = [
   { type: "line", line: { kind: "comms", speaker: "maho", text: "凛，先别离开平台。空间读数又变了。" } },
   { type: "line", line: { kind: "dialogue", speaker: "rin", text: "老师，原来的出口没了。前面只剩下这栋教学楼。" } },
   { type: "line", line: { kind: "comms", speaker: "maho", text: "界隙正在向深层延伸。用实验区的传送台穿过裂隙，到稳定区再联系我。" } },
-  { type: "end", destination: "floatingSchool" },
+  { type: "end", destination: "schoolEntrance" },
 ];
 
 export const stableNodeComms: readonly StoryEvent[] = [

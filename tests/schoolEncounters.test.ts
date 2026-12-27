@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { floatingSchool } from "../src/config/floatingSchool";
+import { floatingSchool, schoolInteractionRadius, schoolTravelRadius } from "../src/config/floatingSchool";
 import { gardenMonsters, prismGuard } from "../src/config/skyGarden";
 import { GardenAttackCadence } from "../src/enemies/GardenAttackCadence";
 import { prismShieldCovers, prismSlamContact } from "../src/enemies/prismShield";
@@ -13,6 +13,16 @@ describe("教学楼异种分布", () => {
     expect(guardCount("corridor")).toBe(0);
     expect(guardCount("classroom")).toBe(1);
     expect(guardCount("lab")).toBe(2);
+  });
+
+  it("前坪传送锚点可以从休息站走到，两者的触发范围不重叠", () => {
+    const { bounds, barriers, rest, exit, next } = floatingSchool.entrance;
+    expect(next).toBe("corridor");
+    if (!rest || !exit) throw Error("前坪需要休息站与正门出口");
+    const terrain = new SchoolTerrain(bounds, barriers);
+    expect(terrain.canStand(exit)).toBe(true);
+    expect(terrain.route(rest, exit)?.at(-1)).toEqual(exit);
+    expect(Math.hypot(exit.x - rest.x, exit.y - rest.y)).toBeGreaterThan(schoolInteractionRadius + schoolTravelRadius);
   });
 
   it("每个出生点落在可通行地面上，能从同一入口抵达", () => {
