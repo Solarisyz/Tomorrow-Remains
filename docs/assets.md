@@ -173,7 +173,7 @@
 ### 天台战运行素材
 
 - [空场底图](../src/assets/sky-ray/rooftop.png)为 1672 × 941 PNG，由 OpenAI 内置 ImageGen 从[俯视定格](../art/reference/rooftop-intro/05-rooftop-battle-view.png)移除人物、巡空鳐和投影。按 Demo 占位素材管理，投递前复核。
-- [巡空鳐活动原画](../src/assets/sky-ray/RayArt.ts)由 Codex 参照项目内的巡空鳐正面和俯视设定编写，以 Canvas 路径绘制翼膜、躯干、触须与两套带拖尾的晶羽。游动、转身、单翼高抬、横扫、收放翼、掠击、归心、变色由 [SkyRayView](../src/enemies/SkyRayView.ts) 驱动，阴影共用本体轮廓。地面预警与掠击留下的金焰由 Phaser 绘制，无第三方贴图。
+- [巡空鳐活动原画](../src/assets/sky-ray/RayArt.ts)由 Codex 参照项目内的巡空鳐正面和俯视设定编写，以 Canvas 路径绘制翼膜、躯干、触须与两套带拖尾的晶羽。[SkyRayMotion](../src/enemies/SkyRayMotion.ts) 驱动翼腕、翼尖、躯干和触须，投影共用本体轮廓。Codex 使用 Phaser 在 [SkyRayView](../src/enemies/SkyRayView.ts) 和 [SkyRayEffects](../src/enemies/SkyRayEffects.ts) 中绘制翼尖残光、刃弧、晶砂、掠击余火、潮汐电流和沿天台投影收放的外圈电环，无第三方贴图。
 - [转阶段光柱](../src/assets/sky-ray/PillarArt.ts)由 Codex 使用 Canvas 按天台内圈投影绘制。后壁与前壁之间合成实时虚化的巡空鳐，光环、光丝与柱底辉光由落光进度驱动，无外部素材。
 
 空场底图生成提示词如下。

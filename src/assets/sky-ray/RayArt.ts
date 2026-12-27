@@ -1,13 +1,5 @@
 // 巡空鳐的矢量原画。局部坐标朝下，翼根固定，腕部、翼尖和触须沿各自的曲线运动。
-export type RayPose = {
-  time: number;
-  gold: number;
-  lift: number; // 负值抬画面左翼，正值抬右翼
-  sweep: number;
-  fold: number;
-  glide: number;
-  flare: number;
-};
+import { wingJoints, type RayPose } from "../../enemies/SkyRayMotion";
 
 type Brush = CanvasRenderingContext2D;
 const white = "#fffefa";
@@ -40,18 +32,24 @@ function tendrils(c: Brush, p: RayPose) {
   c.shadowBlur = 6;
   for (let i = -3; i <= 3; i++) {
     const x = i * 12;
-    const flow = Math.sin(p.time * 4 + i) * 9;
-    const y = 86 - Math.abs(i) * 6 - p.glide * 152;
+    const angle = p.time * 4 - Math.abs(i) * 0.5;
+    const stream = p.glide;
+    const flow = Math.sin(angle) * (10 - stream * 4);
+    // 翼先发力，触须从根部向末端回卷，掠击时向两侧分开再向后拉直。
+    const drift = p.bank * 29 + (p.sweep - p.lift) * 14;
+    const endX = x * (1.69 - 0.45 * stream + 0.27 * p.crest) - flow + drift;
+    const endY = 88 - Math.abs(i) * 6 + 6*Math.cos(angle) - stream * 186 - p.fold * 17;
     const line = new Path2D();
     line.moveTo(x, 9);
-    line.bezierCurveTo(x - flow, 45, 1.85*x + flow, y * 0.52, x * 1.72 - flow, y);
+    line.bezierCurveTo(x - Math.sin(angle + 1.6) * 9, 45 - 65 * stream,
+      1.86*x + flow + drift*0.45, endY * 0.52 + 18 * stream, endX, endY);
     c.lineWidth = i % 2 ? 2.7 : 3.6;
     c.strokeStyle = mix(0xe99c3e, 0x8b0d32, p.gold);
     c.stroke(line);
     c.lineWidth *= 0.49;
     c.strokeStyle = mix(0xfffada, 0xff4427, p.gold);
     c.stroke(line);
-    sparkle(c, x * 1.72 - flow, y, 0.32);
+    sparkle(c, endX, endY, 0.31 + 0.23 * p.crest);
   }
   c.restore();
 }
@@ -59,24 +57,35 @@ function tendrils(c: Brush, p: RayPose) {
 function wing(c: Brush, side: number, p: RayPose, deep: string, sea: string, glow: string) {
   c.save();
   c.scale(side, 1);
-  const raise = Math.max(0, side * p.lift);
-  const cut = Math.max(0, side * p.sweep);
-  const wave = Math.sin(p.time * 3.2 - 0.8);
-  // 抬翼时腕部折起，翼尖收向躯干上方，外缘沿扬起的晶脊呈折面。
-  const tip = 129 - 83*p.fold - 28*p.glide - 62*raise + 8*p.flare;
-  const y = -34 + 11*wave*(1-raise) - 100*raise + 89*cut - 56*p.glide - 48*p.fold;
-  const wrist = 80 - 42*p.fold - 21*raise;
-  const bend = 0.37*y + 9 + 5*Math.sin(p.time * 3.2) - 25*raise;
+  const { raise, cut, tip, y, wrist, bend } = wingJoints(p, side);
+  const peak = Math.max(raise, p.fold, p.glide, cut, p.crest);
+  // 三枚晶羽共用腕部的扇轴。在翼尖转到前方时，一起转过来，避免翼膜折穿。
+  const spread = 1 - 0.58 * p.fold - 0.45 * p.glide;
+  c.lineJoin = "round";
+  for (let i = 2; i >= 0; i--) {
+    const feather = new Path2D();
+    const root = 23 + i * 6;
+    const fx = tip - (12 + i * 13) * spread - (12 + i * 3) * cut;
+    const fy = y + (29 + i * 14) * spread * (1 - cut) + i * 7 * cut;
+    feather.moveTo(root, 12);
+    feather.quadraticCurveTo(wrist - 12, bend + 15 + i * 4, fx, fy);
+    feather.quadraticCurveTo(wrist, bend + 40 + i * 5, root, 27);
+    c.fillStyle = band(c, bend, bend + 54, [deep, sea, glow, white]);
+    c.fill(feather);
+    c.strokeStyle = white;
+    c.lineWidth = 1;
+    c.stroke(feather);
+  }
   const web = new Path2D();
   web.moveTo(0, -23);
   web.bezierCurveTo(46-21*raise, -40-22*raise, wrist-20*raise, bend+24-28*raise, tip, y);
-  web.bezierCurveTo(tip-10+32*raise, y+45, wrist+12+15*raise, bend+24, wrist-9, bend+22);
+  web.bezierCurveTo(tip-10+32*raise-23*cut, y+45-56*cut, wrist+12+15*raise-32*cut, bend+24, wrist-9, bend+22);
   web.bezierCurveTo(47, bend+16+12*raise, 23, 25, 0, 38);
   web.closePath();
-  c.fillStyle = band(c, -35 - 82*raise, 39, [white, glow, deep, sea, glow, white]);
+  c.fillStyle = band(c, Math.min(-35, y), Math.max(39, y + 5), [glow, sea, deep, sea, glow, white]);
   c.strokeStyle = white;
-  c.lineWidth = raise || p.fold ? 3.5 : 1.7;
-  c.shadowBlur = 8 + 15 * (raise + p.fold);
+  c.lineWidth = 1.7 + 1.8 * peak;
+  c.shadowBlur = 6 + 10 * peak;
   c.shadowColor = raise ? "#ffb14f" : p.fold ? mix(0x007dff, 0xff3218, p.gold) : sea;
   c.stroke(web);
   c.shadowBlur = 0;
@@ -87,7 +96,7 @@ function wing(c: Brush, side: number, p: RayPose, deep: string, sea: string, glo
     path.moveTo(2, 32 - 3*i);
     path.bezierCurveTo(36, -53 + 11*i, wrist + 5, bend + 30 - 8*i, tip, y);
     path.quadraticCurveTo(wrist, bend + 44 - 8*i, 2, 32 - 3*i);
-    c.globalAlpha = i % 2 ? 0.27 : 0.52;
+    c.globalAlpha = i % 2 ? 0.25 : 0.47;
     c.fillStyle = [glow, white, deep][i % 3];
     c.fill(path);
   }
@@ -115,6 +124,19 @@ function wing(c: Brush, side: number, p: RayPose, deep: string, sea: string, glo
     c.stroke(ridge);
     c.globalAlpha = 1;
   }
+  c.restore();
+  c.save();
+  c.scale(side, 1);
+  c.beginPath();
+  c.moveTo(22, -10);
+  c.quadraticCurveTo(wrist, bend - 3, tip, y);
+  c.strokeStyle = deep;
+  c.lineWidth = 4;
+  c.stroke();
+  c.strokeStyle = mix(0x92fcff, 0xffeda2, p.gold);
+  c.lineWidth = 1.45;
+  c.stroke();
+  sparkle(c, tip, y, 0.35 + peak * 0.68);
   sparkle(c, wrist - 11, bend + 5, 0.58 + raise);
   c.restore();
 }
@@ -133,12 +155,18 @@ export function paintRay(c: Brush, p: RayPose) {
   c.lineWidth = 1.5;
   c.fillStyle = band(c, -34, 37, [glow, sea, deep, sea, glow, white]);
   c.fill(mantle);
+  c.strokeStyle = deep;
+  c.lineWidth = 2;
+  c.stroke(mantle);
+  c.strokeStyle = white;
+  c.lineWidth = 1.3;
   c.fillStyle = band(c, -7, 37, [glow, white, "#ffc953"]);
   c.fill(keel);
   for (const side of [-1, 1]) {
     c.save();
     c.scale(side, 1);
-    c.fillStyle = band(c, -47, -20, [white, glow, sea]);
+    c.rotate((0.12 * Math.sin(p.time * 3.2) + p.fold * 0.15 - p.glide * 0.25) * 0.65);
+    c.fillStyle = band(c, -47, -20, [white, sea, deep]);
     c.fill(horn);
     c.stroke(horn);
     c.fillStyle = "#ffdd69";
@@ -153,7 +181,13 @@ export function paintRay(c: Brush, p: RayPose) {
   c.save();
   c.shadowColor = glow;
   c.shadowBlur = 9;
-  sparkle(c, 0, -11, 1.3 + Math.sin(p.time * 4) * 0.22);
+  c.fillStyle = deep;
+  c.strokeStyle = mix(0xffe999, 0xfff8ae, p.gold);
+  c.lineWidth = 1.6;
+  const core = new Path2D("M0 -28 L10 -12 L0 4 L-10 -12 Z");
+  c.fill(core);
+  c.stroke(core);
+  sparkle(c, 0, -11, 1.25 + Math.sin(p.time * 4) * 0.17 + 0.6 * (p.fold + p.crest));
   sparkle(c, -9, -4, 0.46);
   sparkle(c, 10, -17, 0.38);
   c.restore();

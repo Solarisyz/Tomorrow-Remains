@@ -16,7 +16,7 @@ export class BuildPanel {
     private scene: Phaser.Scene,
     private run: RunState,
     private proceed: () => void,
-    private readonly area?: { name: string; exitLabel: string; restHint?: string },
+    private readonly area?: { name: string; restHint?: string },
   ) {}
   hide() {
     this.box?.destroy();
@@ -113,7 +113,8 @@ export class BuildPanel {
           if (opening) {
             this.hide();
             this.proceed();
-          } else this.shop();
+          } else if (item) this.shop();
+          else this.attune();
         }
       };
       const cancel: Option = ["返回", () => this.select(item)];
@@ -170,7 +171,7 @@ export class BuildPanel {
       return { icon: "attribute", tone: "attribute", name, label: "常驻强化",
         body: value(k,before) + "  →  " + value(k,after),
         note: k === "hp" ? "立即恢复 " + n + " 点生命" : "本次出勤持续生效",
-        action: "提升" + name, select: () => { if (r.choose(token,k)) this.shop(); } };
+        action: "提升" + name, select: () => { if (r.choose(token,k)) this.attune(); } };
     });
     const offers = r.choices.map(id => {
       const slot = r.slots.find(s => s?.id === id);
@@ -185,8 +186,8 @@ export class BuildPanel {
         note: "选择一项属性永久提升至本局结束", action: "查看属性",
         select: () => this.deck("选择属性", "数值已计入上限", attrs, () => this.reward()) },
       { icon: "gold", tone: "gold", label: "补给金", name: "+" + coins.reward + " 金币",
-        body: r.gold + "  →  " + (r.gold + coins.reward) + " 金币", note: "保留至下个商店，或立即购买补给",
-        action: "领取金币", select: () => { if (r.choose(token,"gold")) this.shop(); } },
+        body: r.gold + "  →  " + (r.gold + coins.reward) + " 金币", note: "可在休息站购买补给",
+        action: "领取金币", select: () => { if (r.choose(token,"gold")) this.attune(); } },
     ]);
   }
 
@@ -203,7 +204,9 @@ export class BuildPanel {
         return { icon: path, tone: path, rank, name, body, label: spec.name + " " + rankSymbols[rank] + "    /    " + spec.hint,
           note: note || (rank < maxRank ? "下一阶  ·  " + spec.tiers[rank][0] : "终阶共鸣"),
           action: now === maxRank ? "已满阶" : extra.length ? "激活联动 · " + extra.map(k => links[k].name).join(" + ") : "激活" + name,
-          select: now === maxRank ? undefined : () => { if (r.attune(token,path)) this.shop(); } };
+          select: now === maxRank ? undefined : () => { if (!r.attune(token,path) || !r.depart(r.offerId)) return;
+            this.hide();
+            this.proceed(); } };
       }));
   }
 
@@ -220,7 +223,7 @@ export class BuildPanel {
   }
 
   shop() {
-    if (this.run.canAttune) return this.attune();
+    if (!this.area?.restHint || this.run.phase !== "shop" || this.run.canAttune) return;
     const r = this.run,
       token = r.offerId;
     const rows: Option[] = r.stock.map((item: Good) => {
@@ -263,9 +266,9 @@ export class BuildPanel {
       ["角色属性与共鸣", () => this.stats(() => this.shop())],
       ["携带构筑试招    ·    返回后保留商店和出勤进度", () => this.trial(), "accent"],
       [
-        this.area?.exitLabel ?? (r.stage < 4 ? "携带构筑重战广场 · 验证模式" : "完成验证 · 返回菜单（Boss 尚未开放）"),
+        "关闭休息站",
         () => {
-          if (this.area?.restHint ? r.closeShop(token) : r.depart(token)) {
+          if (r.closeShop(token)) {
             this.hide();
             this.proceed();
           }

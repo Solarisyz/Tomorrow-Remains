@@ -226,9 +226,14 @@ it.each(["battle", "boss"] as const)("休息站补给关店后返回 %s 阶段�
   expect(run.buy(openingOffer, "small")).toBe(true);
   expect(run.hp.state).toEqual({ current: 92, max: 100 });
   expect(run.closeShop(openingOffer)).toBe(false);
+  const stock = [...run.stock], choices = [...run.choices];
   const finalOffer = run.offerId;
   expect(run.closeShop(finalOffer)).toBe(true);
   expect(run.openRestShop()).toBe(true);
+  expect(run.stock).toEqual(stock);
+  expect(run.choices).toEqual(choices);
+  expect(run.sold.has("small")).toBe(true);
+  expect(run.buy(run.offerId, "small")).toBe(false);
   expect(run.buy(finalOffer, "small")).toBe(false);
   expect(run.closeShop(run.offerId)).toBe(true);
   expect(run.phase).toBe(phase);

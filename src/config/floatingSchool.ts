@@ -20,6 +20,7 @@ type SchoolMap = {
   bounds: SchoolBounds;
   barriers: readonly SchoolBounds[];
   waves?: readonly [SchoolWave] | readonly [SchoolWave, SchoolWave];
+  rest?: Waypoint;
   goal?: Waypoint;
   exit?: Waypoint;
   next?: SchoolStage;
@@ -75,6 +76,7 @@ export const floatingSchool: Record<SchoolStage, SchoolMap> = {
     name: "稳定区", section: "教学楼上层维护平台",
     texture: "stable-node-map", url: stableNodeArt,
     spawn: { x: 177, y: 550 },
+    rest: { x: 1080, y: 587, name: "休息站", action: "打开整备商店" },
     goal: { x: 572, y: 270, action: "恢复通讯" },
     exit: { x: 990, y: 252, name: "天台入口", action: "登上天台" },
     bounds: [145, 137, 1210, 629],
