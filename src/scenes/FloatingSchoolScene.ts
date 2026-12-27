@@ -24,7 +24,6 @@ export type FloatingSchoolArrival = {
   run?: ExpeditionRun;
   music?: SchoolMusic;
   stableReturn?: Point;
-  stableShopClosed?: boolean;
 };
 type Phase = "exploring" | "resting" | "reward" | "paused" | "failed" | "leaving";
 
@@ -36,7 +35,6 @@ export class FloatingSchoolScene extends Phaser.Scene {
   private encounter?: SchoolEncounter;
   private timeMs = 0;
   private stableReturn?: Point;
-  private stableShopClosed = false;
   private player!: PlaceholderPlayer;
   private controls!: InputManager;
   private battle!: ExpeditionCombat;
@@ -51,10 +49,9 @@ export class FloatingSchoolScene extends Phaser.Scene {
     super(sceneKeys.floatingSchool);
   }
 
-  init({ stage = "entrance", run, music, stableReturn, stableShopClosed = false }: FloatingSchoolArrival = {}): void {
+  init({ stage = "entrance", run, music, stableReturn }: FloatingSchoolArrival = {}): void {
     this.stage = stage;
     this.stableReturn = stage === "stable" ? stableReturn : undefined;
-    this.stableShopClosed = Boolean(this.stableReturn && stableShopClosed);
     this.music = music;
     this.run = run ?? new ExpeditionRun(stage === "stable" ? "stable" : "school");
     this.run.resetEncounter();
@@ -87,10 +84,10 @@ export class FloatingSchoolScene extends Phaser.Scene {
       blocked: point => terrain.blocked(point),
     });
     const shop = this.stage === "stable"
-      ? { name: "补给商店", exitLabel: "关闭补给商店", restHint: "关闭后可前往天台入口" }
+      ? { name: "整备商店", restHint: "关闭后返回稳定区" }
       : this.stage === "entrance"
-        ? { name: "休息站", exitLabel: "关闭休息站", restHint: "关闭后开始通讯" }
-        : { name, exitLabel: this.stage === "lab" ? "前往传送台" : "开启教室入口" };
+        ? { name: "整备商店", restHint: "关闭后开始通讯" }
+        : { name };
     this.panel = new BuildPanel(this, this.run, () => {
       if (this.phase === "resting") this.finishRest();
       else this.continueInvestigation();
@@ -123,7 +120,15 @@ export class FloatingSchoolScene extends Phaser.Scene {
     this.music ??= new SchoolMusic(this);
     if (this.stage === "entrance" || this.stage === "stable") this.music.rest(this);
     else if (this.stage === "corridor" || startingMusic) this.music.battle(this);
-    if (this.stableReturn && !this.stableShopClosed) this.openRest();
+    const rest = this.map.rest;
+    if (rest) {
+      const { x, y } = rest;
+      this.add.ellipse(x, y, 48, 24, 0x12473c, 0.9).setStrokeStyle(2, 0x86ffcb).setDepth(-1);
+      this.add.graphics().setDepth(-1).fillStyle(0x9dffda)
+        .fillRect(x - 8, y - 2, 16, 4).fillRect(x - 2, y - 8, 4, 16);
+      label(this, x, y - 18, rest.name!, 15, "#acffda", true)
+        .setOrigin(0.5, 1).setBackgroundColor("#103a36").setPadding(9, 4, 9, 4).setDepth(6);
+    }
   }
 
   update(_time: number, delta: number): void {
@@ -136,6 +141,10 @@ export class FloatingSchoolScene extends Phaser.Scene {
       else if (cleared) this.showReward();
       return;
     }
+    if (this.nearRest) {
+      this.hud.setPrompt(`[${schoolInteractionKey}] ${this.map.rest!.action}`);
+      return;
+    }
     const waypoint = this.waypoint;
     if (waypoint) {
       this.hud.setPrompt(waypoint.action && this.nearWaypoint ? `[${schoolInteractionKey}]  ${waypoint.action}` : "");
@@ -146,8 +155,11 @@ export class FloatingSchoolScene extends Phaser.Scene {
 
   private get map() { return floatingSchool[this.stage]; }
   private get waypoint() {
-    if (this.stableReturn) return this.stableShopClosed ? this.map.exit : undefined;
-    return this.map.goal;
+    return this.stableReturn ? this.map.exit : this.map.goal;
+  }
+  private get nearRest() {
+    const rest = this.map.rest;
+    return rest && Phaser.Math.Distance.BetweenPoints(this.player.position, rest) <= schoolInteractionRadius;
   }
   private get nearWaypoint() {
     const waypoint = this.waypoint;
@@ -169,11 +181,13 @@ export class FloatingSchoolScene extends Phaser.Scene {
   }
 
   private interact(event: KeyboardEvent): void {
-    if (event.repeat || this.run.phase === "opening" || this.phase !== "exploring" || this.encounter || !this.nearWaypoint) return;
+    if (event.repeat || this.run.phase === "opening" || this.phase !== "exploring" || this.encounter) return;
+    if (this.nearRest) return this.openRest();
+    if (!this.nearWaypoint) return;
 
     if (this.stage === "stable") {
       const position = { ...this.player.position };
-      if (this.stableShopClosed) {
+      if (this.stableReturn) {
         this.music?.finish(this);
         this.leave(music => {
           music?.destroy();
@@ -206,7 +220,6 @@ export class FloatingSchoolScene extends Phaser.Scene {
   private readonly finishRest = (): void => {
     if (this.phase !== "resting") return;
     if (this.stage === "stable") {
-      this.stableShopClosed = true;
       this.placeMarker();
       this.resumeExploring();
     } else {
@@ -297,7 +310,7 @@ export class FloatingSchoolScene extends Phaser.Scene {
       this.music?.pause();
       this.hud.showPause(() => this.togglePause(), this.restart, this.menu,
         () => this.panel.stats(() => this.panel.hide()));
-    } else {
+    } else if (this.phase === "paused") {
       this.resumeExploring();
     }
   }

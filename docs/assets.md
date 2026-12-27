@@ -145,7 +145,7 @@
 | [floating-school-corridor.png](../src/assets/levels/floating-school-corridor.png) | 断裂走廊、西翼至东翼的南侧通路 |
 | [floating-school-classroom.png](../src/assets/levels/floating-school-classroom.png) | 漂浮的教室陈设和窗外倒悬的晴海市 |
 | [floating-school-lab-closed.png](../src/assets/levels/floating-school-lab-closed.png) | 1672 × 941 PNG，入场底图。OpenAI 内置 ImageGen 在下列裂隙画面上保留传送台，补绘裂隙处的窗墙及地面 |
-| [floating-school-lab-teleporter.png](../src/assets/levels/floating-school-lab-teleporter.png) | 1672 × 941 PNG，整备后淡入的裂隙图层。OpenAI 内置 ImageGen 基于[实验区底图](../src/assets/levels/floating-school-lab.png)局部编辑，将传送台移至裂隙正前方 |
+| [floating-school-lab-teleporter.png](../src/assets/levels/floating-school-lab-teleporter.png) | 1672 × 941 PNG，实验区确认共鸣后与传送锚点同步淡入的裂隙图层。OpenAI 内置 ImageGen 基于[实验区底图](../src/assets/levels/floating-school-lab.png)局部编辑，将传送台移至裂隙正前方 |
 | [school-prism-guard-views.png](../src/assets/levels/school-prism-guard-views.png) | 2172 × 724 RGBA PNG，棱镜卫士正面、朝左侧面与背面。朝右镜像侧面，帧裁切、脚底支点和缩放见 [assets.ts](../src/core/assets.ts) |
 | [solace.mp3](../src/assets/audio/battle/solace.mp3)，`school-solace` | Scott Buckley 作曲的[《Solace》](https://www.scottbuckley.com.au/library/solace/)，用户提供的原始 MP3。教学楼入口按需加载，从休息站到通讯及三小关连续播放 |
 | [rapid5.mp3](../src/assets/audio/battle/rapid5.mp3) | PeriTune（むつき醒 / Sei Mutsuki）作曲的[《Rapid5》](https://peritune.com/blog/2021/03/15/rapid5/)，用户提供的原始 MP3。天台战开始时循环播放，暂停时同步暂停 |
@@ -195,7 +195,7 @@
 ### 天台战运行素材
 
 - [空场底图](../src/assets/sky-ray/rooftop.png)为 1672 × 941 PNG，由 OpenAI 内置 ImageGen 从[俯视定格](../art/reference/rooftop-intro/05-rooftop-battle-view.png)移除人物、巡空鳐和投影。按 Demo 占位素材管理，投递前复核。
-- [巡空鳐活动原画](../src/assets/sky-ray/RayArt.ts)由 Codex 参照项目内的巡空鳐正面和俯视设定编写，以 Canvas 路径绘制翼膜、躯干、触须与两套带拖尾的晶羽。游动、转身、单翼高抬、横扫、收放翼、掠击、归心、变色由 [SkyRayView](../src/enemies/SkyRayView.ts) 驱动，阴影共用本体轮廓。地面预警与掠击留下的金焰由 Phaser 绘制，无第三方贴图。
+- [巡空鳐活动原画](../src/assets/sky-ray/RayArt.ts)由 Codex 参照项目内的巡空鳐正面和俯视设定编写，以 Canvas 路径绘制翼膜、躯干、触须与两套带拖尾的晶羽。[SkyRayMotion](../src/enemies/SkyRayMotion.ts) 驱动翼腕、翼尖、躯干和触须，投影共用本体轮廓。Codex 使用 Phaser 在 [SkyRayView](../src/enemies/SkyRayView.ts) 和 [SkyRayEffects](../src/enemies/SkyRayEffects.ts) 中绘制翼尖残光、刃弧、晶砂、掠击余火、潮汐电流和沿天台投影收放的外圈电环，无第三方贴图。
 - [转阶段光柱](../src/assets/sky-ray/PillarArt.ts)由 Codex 使用 Canvas 按天台内圈投影绘制。后壁与前壁之间合成实时虚化的巡空鳐，光环、光丝与柱底辉光由落光进度驱动，无外部素材。
 
 空场底图生成提示词如下。

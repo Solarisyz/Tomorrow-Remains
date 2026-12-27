@@ -3,11 +3,13 @@ import { paintPillar, pillarFrame } from "../assets/sky-ray/PillarArt";
 import { featherFrame, featherStyles, paintFeather, paintRay } from "../assets/sky-ray/RayArt";
 import { roof, skyRay } from "../config/skyRay";
 import type { Point } from "../core/contracts";
-import { along, distance, floorPoint, rotation, safeInWave, spacing, trackEnd } from "../levels/Rooftop";
+import { along, floorPoint, rotation, safeInWave, spacing } from "../levels/Rooftop";
 import type { SkyRay } from "./SkyRay";
+import { SkyRayMotion, smooth, wingTip, type RayFrame } from "./SkyRayMotion";
+import { capsule, drawFan, drawOuterTide, drawRelease, drawRush, drawSweep, drawTideBolt, glint } from "./SkyRayEffects";
 
 const { center, inner } = roof;
-const { tide, wing, rush } = skyRay;
+const { tide, rush } = skyRay;
 const turn = 2 * Math.PI;
 const warm = 0xe53458, ice = 0x75ffff, ivory = 0xfffcdf, gold = 0xffcb55;
 const ring = (r: number, angle = 0, arc = turn, n = 96) =>
@@ -30,6 +32,13 @@ export class SkyRayView {
   private readonly sparks: Phaser.GameObjects.Graphics;
   private readonly shards: Phaser.GameObjects.Image[] = [];
   private flashUntil = 0;
+  private readonly motion = new SkyRayMotion();
+  private readonly air: Phaser.GameObjects.Graphics;
+  private lastAction?: SkyRay["action"];
+  private dimming = 0;
+  private previousDimming = 0;
+  private release?: "rush" | "open";
+  private readonly trails: { time: number; point: Point }[][] = [[], []];
 
   constructor(private readonly scene: Phaser.Scene, private readonly ray: SkyRay) {
     this.skin = surface(scene, "sky-ray", 512, 512);
@@ -43,6 +52,7 @@ export class SkyRayView {
     this.shadow = scene.add.image(0, 0, this.skin.key).setTintFill(0x173970).setDepth(-2).setAlpha(0.29);
     this.body = scene.add.image(0, 0, this.skin.key).setDepth(1);
     this.beam = scene.add.image(center.x, 0, this.light.key).setOrigin(0.5, 0).setDepth(1.1).setVisible(false);
+    this.air = scene.add.graphics().setDepth(1.2);
     this.sparks = scene.add.graphics().setDepth(3.5);
   }
 
@@ -50,14 +60,28 @@ export class SkyRayView {
 
   render(player: Point) {
     const b = this.ray;
-    const { action, progress: p, time, position: at, heading, side } = b;
+    const { action, progress: p, time, position: at } = b;
+    this.air.clear();
     this.floor.clear();
     this.sparks.clear();
     this.beam.setVisible(b.immune);
     this.shards.forEach(s => s.setVisible(false));
     if (action === "dead") return;
     this.drawRushFire();
-    this.telegraph();
+    if (this.lastAction !== action) {
+      const last = this.lastAction;
+      this.previousDimming = this.dimming;
+      this.release = action === "rest" && (last === "rush" || last === "open") ? last : undefined;
+      if (action === "return" || action === "turn") {
+        for (const trace of this.trails) trace.length = 0;
+      }
+      this.lastAction = action;
+    }
+    const hit = Math.max(0, (this.flashUntil - time) / 0.075);
+    const frame = this.motion.sample(b, hit);
+    this.drawWingTrails(frame);
+    this.telegraph(frame);
+    if (this.release) drawRelease(this.floor, b, this.release);
     if (action === "warn") {
       const color = safeInWave(player, b.wave) ? ice : warm;
       this.sparks.lineStyle(3, 0x152638).strokeCircle(player.x, player.y, 6)
@@ -68,23 +92,12 @@ export class SkyRayView {
     c.save();
     c.translate(256, 256);
     c.scale(1.55, 1.55);
-    const wind = Math.sin(p * Math.PI / 2);
-    const wingLift = action === "lift" ? wind : action === "wingWarn" ? 1 : action === "sweep" ? (1-p)**3 : 0;
-    paintRay(c, {
-      time, gold: 1 - (1 - b.gold) ** 2,
-      lift: -side * wingLift,
-      sweep: action === "sweep" ? -side * Math.sin(p * Math.PI) : 0,
-      fold: action === "fold" ? wind : action === "open" ? 1-wind : 0,
-      glide: action === "brace" ? wind : action === "rush" ? 1
-        : action === "return" && at !== center ? 0.55 : 0,
-      flare: action === "warn" ? p : action === "shock" ? 1-p : 0,
-    });
+    paintRay(c, frame.pose);
     c.restore();
     this.skin.refresh();
     this.body.setVisible(!b.immune);
-    const rotation = heading - Math.PI/2;
-    const lift = 33 + Math.sin(time*3.2) * 4 - (action === "brace" ? p*17 : action === "rush" ? 17 : 0);
-    this.body.setPosition(at.x, Math.max(58, at.y - lift)).setRotation(rotation).setScale(1/1.55);
+    const { rotation, center: body } = frame;
+    this.body.setPosition(body.x, body.y).setRotation(rotation).setScale(1/1.55);
     this.shadow.setPosition(at.x, at.y).setRotation(rotation).setScale(0.61, 0.39);
     let veil = 0;
     if (b.immune) {
@@ -94,16 +107,20 @@ export class SkyRayView {
     // 最后两波的安全瓣在翼下，末波进一步淡化本体和投影，露出边界。
     const nearTide = (action === "warn" || action === "shock") && b.wave >= tide.waves.length - 2;
     const finalTide = nearTide && b.wave === tide.waves.length - 1;
-    this.shadow.setAlpha((finalTide ? 0.12 : 0.29) * (1 - veil * 0.88));
-    if (time < this.flashUntil) this.body.setTintFill(ivory);
+    const dimming = finalTide ? 0.62 : nearTide ? 0.44 : 0;
+    this.dimming = this.previousDimming + (dimming - this.previousDimming) * smooth(b.elapsed / 0.16);
+    this.shadow.setAlpha((0.29 - this.dimming * 0.27) * (1 - veil * 0.88));
+    if (hit > 0.55) this.body.setTintFill(ivory);
     else this.body.clearTint();
-    this.body.setAlpha(finalTide ? 0.38 : nearTide ? 0.56 : 1);
+    this.body.setAlpha(1 - this.dimming);
     const { key } = featherStyles[b.phase];
-    b.feathers.forEach(({ point, angle }, i) => {
+    b.feathers.forEach(({ point, angle, volley }, i) => {
       const shard = this.shards[i] ??= this.scene.add.image(0, 0, key)
         .setOrigin(featherFrame.center / featherFrame.width, 0.5).setDepth(3.6);
       if (shard.texture.key !== key) shard.setTexture(key);
-      shard.setVisible(true).setPosition(point.x, point.y).setRotation(angle);
+      // 同轮只能命中一次。其余晶羽继续飞行，但熄灭尾光。
+      shard.setVisible(true).setPosition(point.x, point.y).setRotation(angle)
+        .setAlpha(volley.spent ? 0.26 : 1).setScale(volley.spent ? 0.78 : 1);
     });
   }
 
@@ -112,9 +129,7 @@ export class SkyRayView {
     const { radius, lifetime, fade } = rush.fire;
     const stride = 24;
     for (const { origin, head, tail, heading, age, start, end } of this.ray.burningTrails) {
-      const cap = (p: Point, angle: number) => Array.from({ length: 9 }, (_, i) =>
-        along(p, angle + Math.PI * i / 8, radius));
-      const footprint = [...cap(tail, heading + Math.PI / 2), ...cap(head, heading - Math.PI / 2)];
+      const footprint = capsule(tail, head, heading, radius);
       g.fillStyle(0x985416, 0.49).fillPoints(footprint, true);
       g.lineStyle(4, 0xff9c20, 0.58).strokePoints(footprint, true);
       g.lineStyle(1.5, 0xffd081, 0.9).strokePoints(footprint, true);
@@ -155,40 +170,37 @@ export class SkyRayView {
     }
   }
 
-  private telegraph() {
-    const { action, position: at, heading, progress: p, endpoint, sweepCenter, phase, time } = this.ray;
+  private drawWingTrails(frame: RayFrame) {
+    const { action, side, time, gold } = this.ray;
+    const color = gold ? 0xff9f1f : 0x27caff;
+    const g = this.air;
+    for (const sign of [-1, 1]) {
+      const trace = this.trails[sign > 0 ? 1 : 0];
+      const cutting = action === "sweep" && sign === -side;
+      const active = cutting || action === "rush" || action === "open" ||
+        (action === "return" && frame.pose.glide > 0.1);
+      while (trace.length && time - trace[0].time > 0.135) trace.shift();
+      if (active && time - (trace.at(-1)?.time ?? -1) >= 1/144) {
+        trace.push({ time, point: wingTip(frame, sign) });
+      }
+      for (let i = 1; i < trace.length; i++) {
+        const a = trace[i-1].point, b = trace[i].point;
+        const u = 1 - (time - trace[i-1].time) / 0.135;
+        g.lineStyle(18*u, color, 0.38*u).lineBetween(a.x, a.y, b.x, b.y)
+          .lineStyle(5*u, ivory, 0.96*u).lineBetween(a.x, a.y, b.x, b.y);
+      }
+    }
+  }
+
+  private telegraph(frame: RayFrame) {
+    const { action, position: at, progress: p, time } = this.ray;
     const g = this.floor;
-    if (action === "wingWarn" || action === "sweep") {
-      const active = action === "sweep";
-      const edge = Array.from({length: 41}, (_, i) =>
-        along(at, sweepCenter + (i / 40 - 0.5) * wing.arc[phase], wing.radius[phase]));
-      const area = [at, ...edge];
-      g.fillStyle(active ? 0xff884a : warm, active ? 0.72 : 0.16 + p*0.25).fillPoints(area, true);
-      g.lineStyle(2, warm).strokePoints(area, true);
-      g.lineStyle(active ? 7 : 3, ivory).strokePoints(edge.slice(0, Math.max(2, Math.ceil(41*p))));
+    if (action === "lift" || action === "wingWarn" || action === "sweep") {
+      drawSweep(g, this.air, this.ray, frame);
     } else if (action === "brace" || action === "rush") {
-      const offset = (point: Point, side: number) => along(point, heading + side * Math.PI/2, rush.radius);
-      const route = [offset(at, 1), offset(endpoint, 1), offset(endpoint, -1), offset(at, -1)];
-      const active = action === "rush";
-      g.fillStyle(active ? ice : warm, active ? 0.54 : 0.15 + p*0.28).fillPoints(route, true);
-      g.lineStyle(2, active ? ivory : warm).strokePoints(route, true);
-      for (let d = 45 + time * 125 % 56; d < distance(at, endpoint); d += 56) {
-        const tip = along(at, heading, d);
-        for (const s of [-1, 1]) {
-          const tail = along(tip, heading + s*2.35, 21);
-          g.lineStyle(4, ivory).lineBetween(tail.x, tail.y, tip.x, tip.y);
-        }
-      }
+      drawRush(g, this.air, this.ray, frame);
     } else if (action === "fold" || action === "open") {
-      const { edge, core } = featherStyles[phase];
-      for (const angle of this.ray.rays) {
-        const to = trackEnd(at, angle, roof.edge, roof.edge * 2);
-        g.lineStyle(4, edge, 0.46 + p*0.39).lineBetween(at.x, at.y, to.x, to.y);
-        g.lineStyle(1.4, core, 0.67 + p*0.33).lineBetween(at.x, at.y, to.x, to.y);
-        const spot = along(at, angle, 85 + p*50);
-        g.fillStyle(edge).fillCircle(spot.x, spot.y, 5);
-        g.fillStyle(core).fillCircle(spot.x, spot.y, 3.5);
-      }
+      drawFan(g, this.air, this.ray, frame, featherStyles[this.ray.phase]);
     } else if (action === "return") {
       const alpha = 0.5 + Math.cos(time*12)*0.15;
       const spot = ring(inner*2/3);
@@ -196,7 +208,16 @@ export class SkyRayView {
       g.lineStyle(4, ivory).strokePoints(spot);
       g.lineStyle(2, 0xe58b1c).strokePoints(ring(inner));
       g.lineStyle(5, ivory).strokePoints(ring(inner, -Math.PI/2, p*turn));
-      g.fillStyle(ivory).fillCircle(center.x, center.y, 11 + alpha*12);
+      for (let i = 0; i < 16; i++) {
+        const angle = turn * i / 16 + time * 0.65;
+        const size = i % 4 === 0 ? 20 : 9;
+        const from = floorPoint(inner - size, angle);
+        const to = floorPoint(inner + size, angle);
+        g.lineStyle(2, ivory, 0.94).lineBetween(from.x, from.y, to.x, to.y);
+        const radius = inner * (1 - ((time * 0.84 + i * 0.36) % 1));
+        glint(g, floorPoint(radius, angle), 5 * Math.sin(Math.PI * radius / inner), gold);
+      }
+      glint(g, center, 19 + p*13, gold);
       g.lineStyle(4, gold, 0.78).lineBetween(at.x, at.y, center.x, center.y);
     } else if (action === "pillar" && p < 0.2) {
       g.lineStyle(5, ivory, 1-p*5).strokePoints(ring(inner + p*1700));
@@ -208,28 +229,35 @@ export class SkyRayView {
     const g = this.floor;
     const { inner: a, outer: b, halfAngle: h } = tide.waves[wave];
     const flash = action === "shock";
-    const alpha = flash ? 0.77 : 0.24 + p*0.31;
+    const alpha = flash ? 0.79 - 0.44*p : 0.24 + p*0.31;
     const color = flash ? 0xff6529 : 0xc52652;
     // 内盘、外环和四处瓣间隙共同填满危险面。边界和伤害判定使用同一组角度。
     g.fillStyle(color, alpha).fillPoints(ring(a), true);
+    const sector = (lo: number, hi: number, start: number, width: number) =>
+      [...ring(hi, start, width, 16), ...ring(lo, start + width, -width, 16)];
     for (let i = 0; i < tide.petals; i++) {
       const t = i*spacing + rotation(wave);
-      const sector = (lo: number, hi: number, start: number, width: number) =>
-        [...ring(hi, start, width, 16), ...ring(lo, start + width, -width, 16)];
       g.fillStyle(color, alpha).fillPoints(sector(b, roof.edge, t-h, spacing), true)
         .fillPoints(sector(a, b, t+h, spacing-2*h), true);
+    }
+    drawOuterTide(g, this.ray);
+    for (let i = 0; i < tide.petals; i++) {
+      const t = i*spacing + rotation(wave);
+      drawTideBolt(g, this.ray, i);
+      if (flash) {
+        const r = roof.edge * (1 - (1-p)**2);
+        const edge = ring(r, t+h, spacing-2*h, 16);
+        g.lineStyle(12, gold, 0.72*(1-p)).strokePoints(edge).lineStyle(3, ivory, 1-p).strokePoints(edge);
+      }
       const safe = sector(a,b,t-h,2*h);
       g.fillStyle(0x22e4ce, 0.18).fillPoints(safe, true);
       g.lineStyle(5, 0x137285).strokePoints(safe, true);
       g.lineStyle(2.5, ice).strokePoints(safe, true);
       const {x,y} = floorPoint((a+b)/2,t);
-      g.fillStyle(0x137285).fillPoints([{x,y:y-9},{x:x+7,y},{x,y:y+9},{x:x-7,y}], true);
-      g.fillStyle(ivory).fillCircle(x,y,3);
-      const spoke = floorPoint(roof.edge, t + spacing/2);
-      g.lineStyle(flash ? 5 : 1, ivory, flash ? 0.95 : 0.52).lineBetween(center.x,center.y,spoke.x,spoke.y);
+      g.fillStyle(0x075069).fillPoints([{x,y:y-11},{x:x+9,y},{x,y:y+11},{x:x-9,y}], true);
+      glint(g, { x, y }, 6, ice);
     }
     g.lineStyle(flash ? 5 : 3, ivory).strokePoints(ring(roof.edge, -Math.PI/2, turn*(flash ? 1 : p)));
-    if (flash) g.lineStyle(5, ivory, 1-p).strokePoints(ring(roof.edge*p));
   }
 
   get finalFrame() {

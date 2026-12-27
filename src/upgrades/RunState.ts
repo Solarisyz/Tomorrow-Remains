@@ -174,13 +174,23 @@ export class RunState {
     this.stock = ["small", ...this.sample(pool,3)];
   }
 
+  // 同一休息站再次进入沿用原库存，避免关店后免费刷新。
+  private savedRest?: { stage: number; stock: Good[]; choices: Skill[]; sold: Good[] };
+
   openRestShop() {
     if (this.phase !== "battle" && this.phase !== "boss") return false;
     this.restReturnPhase = this.phase;
     this.phase = "shop";
     this.serial++;
-    this.choices = this.draw();
-    this.restock();
+    const saved = this.savedRest;
+    if (saved?.stage === this.stage) {
+      this.stock = saved.stock;
+      this.choices = saved.choices;
+      for (const item of saved.sold) this.sold.add(item);
+    } else {
+      this.choices = this.draw();
+      this.restock();
+    }
     return true;
   }
 
@@ -279,6 +289,7 @@ export class RunState {
 
   closeShop(offer: string) {
     if (this.phase !== "shop" || offer !== this.offerId || !this.restReturnPhase) return false;
+    this.savedRest = { stage: this.stage, stock: this.stock, choices: this.choices, sold: [...this.sold] };
     this.phase = this.restReturnPhase;
     this.restReturnPhase = undefined;
     this.clearShop();

@@ -115,7 +115,7 @@ export class SkyGardenScene extends Phaser.Scene {
       ],
     });
     this.panel = new BuildPanel(this, this.run, () => this.continueInvestigation(), {
-      name, exitLabel: this.lastStage ? "开启教学楼通路" : "开启区域出口",
+      name,
     });
     this.input.keyboard?.on("keydown-ESC", this.togglePause, this)
       .on(`keydown-${restartKey}`, this.restart, this).on("keydown-M", this.menu, this);
