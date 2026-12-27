@@ -1,13 +1,15 @@
 import type Phaser from "phaser";
 import { attributes, coins, goods, skills, skillIntro, skillDescription, skillName, type Level, type Mutation, type Attribute, type Good, type Skill } from "../config/build";
-import { affinity, linked, links, linkIds, maxRank, paths, rankSymbols, rankText, resonance } from "../config/resonance";
+import { affinity, maxRank, paths, rankSymbols, rankText, resonance } from "../config/resonance";
+import { drawShop } from "./Shop";
+import { action, type } from "./Skyline";
 import { drawDeck, type ChoiceCard } from "./ChoiceDeck";
 import { buildSheet, value } from "./BuildSheet";
 import { loadout } from "../upgrades/TrainingRun";
 import { sceneKeys } from "../scenes/sceneKeys";
 import type { RunState } from "../upgrades/RunState";
 
-type Option = [string, (() => void)?, "accent"?];
+type Option = [string, () => void];
 
 export class BuildPanel {
   private box?: Phaser.GameObjects.Container;
@@ -22,67 +24,29 @@ export class BuildPanel {
     this.box?.destroy();
     this.box = undefined;
   }
+  private accept(box: Phaser.GameObjects.Container, fn: () => void) {
+    if (box !== this.box || this.scene.time.now - this.last < 240) return;
+    this.last = this.scene.time.now;
+    fn();
+  }
   private show(title: string, subtitle: string, items: Option[]) {
     this.hide();
     const scene = this.scene;
-    const box = (this.box = scene.add.container(640, 360).setDepth(45).setScrollFactor(0));
-    box.add(scene.add.rectangle(0, 0, 1280, 720, 0x061525, 0.83).setScrollFactor(0).setInteractive());
-    const h = 156 + items.length * 57;
-    box.add(scene.add.rectangle(0, 0, 770, h, 0x10283b).setStrokeStyle(2, 0x397388));
-    const text = (y: number, s: string, size: number, color: string) =>
-      scene.add
-        .text(0, y, s, {
-          fontFamily: "Microsoft YaHei",
-          fontSize: size + "px",
-          color,
-          align: "center",
-        })
-        .setOrigin(0.5);
-    box.add(text(-h / 2 + 36, title, 26, "#9affee"));
-    box.add(text(-h / 2 + 87, subtitle, 15, "#bad9ea"));
-    items.forEach(([name, fn, style], i) => {
-      const y = -h / 2 + 144 + i * 57;
-      const special = style === "accent";
-      const fill = special ? 0x1c505b : fn ? 0x204765 : 0x192f42;
-      const rect = scene.add.rectangle(0, y, 710, 47, fill);
-      if (special) rect.setStrokeStyle(1.5, 0x77e2cf);
-      let armed = false;
-      if (fn)
-        rect
-          .setScrollFactor(0)
-          .setInteractive({ useHandCursor: true })
-          .on("pointerdown", (p: Phaser.Input.Pointer) => {
-            armed = p.button === 0;
-          })
-          .on("pointerover", () => rect.setFillStyle(special ? 0x247678 : 0x146978))
-          .on("pointerout", () => {
-            armed = false;
-            rect.setFillStyle(fill);
-          })
-          .on("pointerup", () => {
-            if (!armed) return;
-            armed = false;
-            if (box !== this.box || scene.time.now - this.last < 240) return;
-            this.last = scene.time.now;
-            fn();
-          });
-      const caption = text(y, name, 17, special ? "#b6fff3" : fn ? "#f2ffff" : "#b3cadb");
-      if (caption.width > 686) caption.setScale(686 / caption.width);
-      box.add([rect, caption]);
-    });
+    const box = this.box = scene.add.container(0,0).setDepth(45).setScrollFactor(0);
+    const description = type(scene,640,278,subtitle,17).setAlign("center").setLineSpacing(8);
+    description.setScale(Math.min(1,822/description.width));
+    box.add([scene.add.rectangle(640,360,1280,720,0x092471).setInteractive().setScrollFactor(0),
+      scene.add.graphics().fillStyle(0x0645c7).fillRoundedRect(183,156,914,items.length*70+198,20)
+        .lineStyle(2,0xffffff).strokeRoundedRect(183,156,914,items.length*70+198,20),
+      type(scene,640,208,title,30),description]);
+    items.forEach(([label,fn],i) => box.add(action(scene,640,360+i*70,806,label,
+      () => this.accept(box,fn),i === items.length-1 ? "blue" : "white")));
   }
-  private summary() {
-    const r = this.run;
-    return (
-      "生命 " +
-      r.hp.state.current +
-      "/" +
-      r.hp.state.max +
-      "    金币 " +
-      r.gold +
-      "     " +
-      r.slots.map((s, i) => (i ? "E  " : "Q  ") + (s ? skillName(s) + " Lv." + s.level : "空")).join("      ")
-    );
+  private summary(showGold = true) {
+    const { hp, gold, slots } = this.run;
+    const equipped = slots.map((s,i) => (i ? "E  " : "Q  ") + (s ? skillName(s) + " Lv." + s.level : "空"));
+    return ["生命 "+hp.state.current+"/"+hp.state.max, showGold ? "金币 "+gold : "", ...equipped]
+      .filter(Boolean).join("     ");
   }
   private describe(id: Skill, level: Level, mutation?: Mutation) {
     const cd = this.run.cooldown(id, level);
@@ -92,11 +56,7 @@ export class BuildPanel {
   private deck(title: string, subtitle: string, cards: ChoiceCard[], back?: () => void) {
     this.hide();
     const box = this.box = this.scene.add.container(640,360).setDepth(45).setScrollFactor(0);
-    drawDeck(this.scene, box, title, subtitle, this.summary(), cards, fn => {
-      if (box !== this.box || this.scene.time.now - this.last < 240) return;
-      this.last = this.scene.time.now;
-      fn();
-    }, back);
+    drawDeck(this.scene, box, title, subtitle, this.summary(), cards, fn => this.accept(box,fn), back);
   }
 
   select(item?: "chip" | "ticket") {
@@ -113,7 +73,7 @@ export class BuildPanel {
           if (opening) {
             this.hide();
             this.proceed();
-          } else this.shop();
+          } else this.shop(item ? "购买成功    /    −"+goods[item][1]+" 金币" : "");
         }
       };
       const cancel: Option = ["返回", () => this.select(item)];
@@ -192,17 +152,14 @@ export class BuildPanel {
 
   private attune() {
     const r = this.run, token = r.offerId;
-    this.deck("选择共鸣", "当前  " + (rankText(r.ranks) || "未激活") + "    /    两条路线达到 Ⅱ + Ⅰ 时自动联动",
+    this.deck("选择共鸣", "当前  " + (rankText(r.ranks) || "未激活") + "    /    选择一条路线提升一阶",
       paths.map(path => {
         const spec = resonance[path], now = r.ranks[path];
         const rank = Math.min(now+1,maxRank);
         const [name,body] = spec.tiers[rank-1];
-        const next = { ...r.ranks, [path]: rank };
-        const extra = linkIds.filter(key => !linked(r.ranks,key) && linked(next,key));
-        const note = extra.map(key => links[key].name + " · " + links[key].text).join("\n");
         return { icon: path, tone: path, rank, name, body, label: spec.name + " " + rankSymbols[rank] + "    /    " + spec.hint,
-          note: note || (rank < maxRank ? "下一阶  ·  " + spec.tiers[rank][0] : "终阶共鸣"),
-          action: now === maxRank ? "已满阶" : extra.length ? "激活联动 · " + extra.map(k => links[k].name).join(" + ") : "激活" + name,
+          note: rank < maxRank ? "下一阶  ·  " + spec.tiers[rank][0] : "终阶共鸣",
+          action: now === maxRank ? "已满阶" : "激活" + name,
           select: now === maxRank ? undefined : () => { if (r.attune(token,path)) this.shop(); } };
       }));
   }
@@ -219,58 +176,32 @@ export class BuildPanel {
     owner.launch(sceneKeys.game, { trial: data });
   }
 
-  shop() {
+  shop(notice = "") {
     if (this.run.canAttune) return this.attune();
-    const r = this.run,
-      token = r.offerId;
-    const rows: Option[] = r.stock.map((item: Good) => {
-      const [name, price] = goods[item];
-      const reason = r.sold.has(item)
-        ? "已售罄"
-        : r.gold < price
-          ? "余额不足"
-          : r.available(item)
-            ? "购买"
-            : item === "chip"
-              ? "技能已满级"
-              : item === "cooling"
-                ? "冷却已达上限"
-                : "生命已满";
-      return [
-        name + "     " + price + " 金币    " + reason,
-        r.available(item)
-          ? () => {
-              if (item === "chip" || item === "ticket") this.select(item);
-              else if (r.buy(token, item)) this.shop();
-            }
-          : undefined,
-      ];
+    this.hide();
+    const r = this.run, token = r.offerId;
+    const box = this.box = this.scene.add.container(0,0).setDepth(45).setScrollFactor(0);
+    drawShop(this.scene,box,r,{
+      title: this.area?.restHint ? this.area.name : "整备商店",
+      summary: this.summary(false),
+      notice: notice || this.area?.restHint || "试招结束后，商店和出勤进度保留",
+      exitLabel: this.area?.exitLabel ?? (r.stage < 4 ? "重战广场" : "返回菜单"),
+      buy: (item: Good) => this.accept(box,() => {
+        if (item === "chip" || item === "ticket") this.select(item);
+        else if (r.buy(token,item)) this.shop("购买成功    /    −"+goods[item][1]+" 金币");
+      }),
+      refresh: () => this.accept(box,() => {
+        if (r.refresh(token)) this.shop("随机商品已刷新    /    −"+coins.refresh+" 金币");
+      }),
+      swap: () => this.accept(box,() => { r.swap(); this.shop("已交换 Q / E"); }),
+      stats: () => this.accept(box,() => this.stats(() => this.shop())),
+      trial: () => this.accept(box,() => this.trial()),
+      leave: () => this.accept(box,() => {
+        if (this.area?.restHint ? r.closeShop(token) : r.depart(token)) {
+          this.hide();
+          this.proceed();
+        }
+      }),
     });
-    const hint = [rankText(r.ranks), ...linkIds.filter(k => linked(r.ranks,k)).map(k => links[k].name)].join("    /    ");
-    this.show(this.area?.restHint ? this.area.name : "整备商店",
-      [this.summary(), hint, this.area?.restHint].filter(Boolean).join("\n"), [
-      ...rows,
-      ["刷新随机商品    " + coins.refresh + " 金币", r.gold >= coins.refresh ? () => {
-        if (r.refresh(token)) this.shop();
-      } : undefined],
-      [
-        "交换 Q / E",
-        () => {
-          r.swap();
-          this.shop();
-        },
-      ],
-      ["角色属性与共鸣", () => this.stats(() => this.shop())],
-      ["携带构筑试招    ·    返回后保留商店和出勤进度", () => this.trial(), "accent"],
-      [
-        this.area?.exitLabel ?? (r.stage < 4 ? "携带构筑重战广场 · 验证模式" : "完成验证 · 返回菜单（Boss 尚未开放）"),
-        () => {
-          if (this.area?.restHint ? r.closeShop(token) : r.depart(token)) {
-            this.hide();
-            this.proceed();
-          }
-        }, "accent",
-      ],
-    ]);
   }
 }

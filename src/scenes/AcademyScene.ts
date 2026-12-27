@@ -92,7 +92,6 @@ export class AcademyScene extends Phaser.Scene {
       retry: () => this.scene.restart(),
       menu: () => this.scene.start(sceneKeys.menu),
     });
-    this.hud.showHealth(this.health.state);
     this.prepareWave();
     this.physics.world.resume();
 
@@ -124,9 +123,7 @@ export class AcademyScene extends Phaser.Scene {
     const dt = Math.min(delta/1000,combatConfig.maxDelta);
     const step = this.combat.dodgeDirection || this.combat.skills.cast?.id === "dash"
       ? world.stepsLastFrame/world.fps : dt;
-    const hp = this.health.state.current;
     this.combat.update(step,input,this.player.position,this.enemies);
-    if (hp !== this.health.state.current) this.hud.showHealth(this.health.state);
     this.view.render(this.player,this.weapon,input,dt);
     if (this.elapsed < this.graceUntil && !this.view.feedback.playerImpact.active) this.player.sprite.setAlpha(.68);
     if (this.phase !== "combat") return;
@@ -192,13 +189,11 @@ export class AcademyScene extends Phaser.Scene {
 
   private damagePlayer(damage: number, sourceId: string, source: Point): void {
     const defense = this.view.evadeContact(this.player, source);
-    if (defense === "counter" || defense === "perfect") this.hud.showHealth(this.health.state);
     if (defense !== "exposed") return;
     const result = this.combat.receiveDamage(damage, sourceId, this.player.position);
     if (!result || !(result.applied || result.absorbed)) return;
     this.graceUntil = this.elapsed + academy.playerDamageGraceMs;
     this.view.receiveHit(source, this.player, this.weapon, result);
-    this.hud.showHealth(result.health);
     if (result.defeated) this.finish("defeat");
   }
 

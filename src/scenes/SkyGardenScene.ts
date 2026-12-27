@@ -106,7 +106,7 @@ export class SkyGardenScene extends Phaser.Scene {
     }).setOrigin(0.5, 1).setDepth(6).setVisible(false);
     this.hud = new ExpeditionHud(this, name, `空中庭院    ${this.stage + 1} / ${skyGardenMaps.length}`);
     this.controls = new InputManager(this);
-    this.battle = new ExpeditionCombat(this, this.run, this.player, this.weapon, this.controls, this.hud, {
+    this.battle = new ExpeditionCombat(this, this.run, this.player, this.weapon, this.controls, {
       blocked: point => this.map.blocked(point),
       isEnemy: id => this.monsters.some(enemy => enemy.id === id),
       targets: origin => [
@@ -172,7 +172,6 @@ export class SkyGardenScene extends Phaser.Scene {
     if (this.phase === "arrivalDialogue") this.startWarning(rules.firstWarningMs);
     this.controls.reset();
     this.physics.world.resume();
-    this.hud.setHealth(this.health.state);
     if (this.phase === "reward") {
       this.phase = "exit";
       this.exitName.setVisible(true);

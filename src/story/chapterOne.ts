@@ -55,13 +55,9 @@ export const schoolArrival: readonly StoryEvent[] = [
   { type: "connect" },
   { type: "line", line: { kind: "comms", speaker: "maho", text: "凛，先别离开平台。空间读数又变了。" } },
   { type: "line", line: { kind: "dialogue", speaker: "rin", text: "老师，原来的出口没了。前面只剩下这栋教学楼。" } },
-  { type: "line", line: { kind: "comms", speaker: "maho", text: "界隙正在向深层延伸。去实验区找稳定节点，我来重算返航坐标。" } },
+  { type: "line", line: { kind: "comms", speaker: "maho", text: "界隙正在向深层延伸。用实验区的传送台穿过裂隙，到稳定区再联系我。" } },
   { type: "end", destination: "floatingSchool" },
 ];
-
-export const schoolDialogue = {
-  stabilized: { kind: "thought", speaker: "rin", text: "返航坐标更新了。右边裂口后面的空间好像稳定一些。" },
-} as const satisfies Record<string, StoryLine>;
 
 export const stableNodeComms: readonly StoryEvent[] = [
   { type: "background", image: "stableNode", transition: "fadeIn" },

@@ -11,6 +11,7 @@ import shionAttackUrl from "../assets/characters/shion/attack.png";
 import shionVerticalAttackUrl from "../assets/characters/shion/vertical-attack.png";
 import shionDodgeUrl from "../assets/characters/shion/dodge.png";
 import shionPortraitUrl from "../assets/characters/shion/portrait.png";
+import skylineUrl from "../assets/ui/skyline.png";
 import playerUrl from "../assets/trainee.png";
 import swordUrl from "../assets/weapons/arc-sword.png";
 import academyUrl from "../assets/levels/academy-plaza.png";
@@ -53,6 +54,7 @@ export const shionTextures = {
 } as const;
 
 export const textures = {
+  skyline: "skyline", skylineSource: "skyline-source",
   room: "training-room",
   academy: "academy-plaza",
   gardenSky: "garden-sky",
@@ -167,6 +169,7 @@ export function preloadAssets(loader: Phaser.Loader.LoaderPlugin): void {
   loader.image(textures.player, playerUrl);
   loader.image(textures.academy, academyUrl);
   loader.image(textures.gardenSky, gardenSkyUrl);
+  loader.image(textures.skylineSource, skylineUrl);
   loader.image(textures.gardenView, gardenViewUrl);
   for (const { key, url } of Object.values(gardenMonsterArt)) loader.image(`${key}-source`, url);
   loader.image(textures.gardenFixtures, gardenFixturesUrl);

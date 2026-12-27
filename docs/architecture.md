@@ -69,10 +69,12 @@
 - [PlayerStats](../src/player/PlayerStats.ts) 按来源汇总常驻、限时修正并生成只读属性。每段普攻起手锁定攻速，伤害按命中时的属性计算。最大生命调整和治疗由 [Health](../src/core/Health.ts) 应用。
 - [DamageResolver](../src/combat/DamageResolver.ts) 按出招实例、段和目标去重。先计算固定伤害与攻击倍率，再应用分类增伤、暴击、防御、最终减伤，取整后先扣盾再扣血。场景发布 `combat:hit`，载荷为该模块的 `Hit`，含暴击、吸收量、实际扣血与击杀标记。棱镜卫士正面举盾减伤时附带 `guarded`，独立于数值盾吸收量 `absorbed`。结算器在扣血前复制目标坐标，作为通知回调第二个参数传给场景，避免致命伤销毁碰撞体后丢失命中位置。木桩的 `target:damaged` 保留调试记录，命中声音由 `CombatView.confirmHit` 统一触发。
 - [HitEffects](../src/combat/HitEffects.ts) 按每次实际命中的类型与段数绘制白色火花、上挑刀光、下劈地面冲击和碎片。下劈按出招实例只震屏一次。暴击金光与放大数字、蓝色盾波和击杀消散可叠加。群攻按目标独立计时，复用飘字对象。玩家护盾部分吸收时同时显示蓝色波纹和扣血动作。
-- [SkillController](../src/skills/SkillController.ts) 接收按下沿和锁定方向，推进技能、冷却与弹道。闪避在可取消窗口优先。技能与商品参数见 [build.ts](../src/config/build.ts)。[CombatView](../src/combat/CombatView.ts) 共用角色、长剑、技能特效与双栏显示。
+- [SkillController](../src/skills/SkillController.ts) 接收按下沿和锁定方向，推进技能、冷却与弹道。闪避在可取消窗口优先。技能与商品参数见 [build.ts](../src/config/build.ts)。[CombatView](../src/combat/CombatView.ts) 共用角色、长剑与技能特效，并把状态传给 [CombatHud](../src/ui/CombatHud.ts)。
+- [Skyline](../src/ui/Skyline.ts) 提供标牌、按键、暂停票面和漫画速度线。速度线使用场景更新的毫秒差，随图形销毁解绑，战斗补间暂停时仍能播完。交互子对象和父容器都固定在屏幕坐标。
+- [hudState](../src/ui/hudState.ts) 读取技能快照、动作状态和商店可购买状态。双技能按槽显示剩余秒数与回充进度。闪避条显示动作进度和可用状态，不另设计时器。共鸣区只读取路线和阶位，联动在战斗层结算，不显示联动结果。
 - [SkillZones](../src/skills/SkillZones.ts) 在战斗更新中处理定点伤害和易伤。反击与破盾在防御结算后排入下一次更新。落雷和脉冲按独立实例结算，残影斩使用同一实例的独立段。月爆只由原剑气直接命中触发。超载剑气只由普攻进入生效期触发。[ZoneEffects](../src/combat/ZoneEffects.ts) 读取落点和作用半径。训练营的判定图共用命中检测结果。
 - [RunState](../src/upgrades/RunState.ts) 管理属性、生命、技能、共鸣阶位、金币和报价。`Equipped.level` 为 1～3，`mutation` 为可选的 `a` 或 `b`。满级且未突变的装备 ID 进入本轮候选即代表突变卡，确认必须携带分支。升级芯片只允许选择未满级的装备。双闪的剩余次数与冷却随栏位一起移动，切图恢复两次。整备交易按局、轮次、阶段和版本校验，确认前不扣款。强化后离店调用 `depart`，清空冷却和库存，返回下一战或 Boss 阶段。休息站和稳定区通过 `closeShop` 恢复开店前的阶段，奖励进度不变。日曜广场以同场重战验证继承，第四轮返回菜单。训练营另建独立实例。
-- [BuildPanel](../src/ui/BuildPanel.ts) 处理开局、奖励、换装、属性和商店。整备时冻结战斗。只有同一控件上的按下与松开才会确认，避免清场长按触发奖励。
+- [BuildPanel](../src/ui/BuildPanel.ts) 处理开局、奖励、换装、属性和商店。[Shop](../src/ui/Shop.ts) 根据当轮库存绘制商品卡，回调通过当前面板与报价校验。整备时冻结战斗。只有同一控件上的按下与松开才会确认，避免清场长按触发奖励。
 
 ## 局内事件和生命周期
 
@@ -97,10 +99,10 @@
 | 模块 | 职责 |
 |---|---|
 | [academy.ts](../src/config/academy.ts) | 广场边界、出生位置、波次和战斗数值。距离用 px，速度用 px/s，计时用 ms |
-| [AcademyScene.ts](../src/scenes/AcademyScene.ts) | 组装场景，推进出生预警、战斗、清场与失败状态，并向 HUD 推送生命和剩余敌人数 |
+| [AcademyScene.ts](../src/scenes/AcademyScene.ts) | 组装场景，推进出生预警、战斗、清场与失败状态，并向 HUD 推送波次和剩余敌人数 |
 | [AcademyRobot.ts](../src/enemies/AcademyRobot.ts) | 追击、预警、攻击及恢复。橙色圆形和紫色线形预警对应各自的命中范围 |
 | [AcademySlash.ts](../src/levels/AcademySlash.ts) | 将广场毫秒配置转换为共享控制器所用的秒制动作表，保留长按连段 |
-| [AcademyHud.ts](../src/ui/AcademyHud.ts) | 波次、生命、暂停与失败。技能和奖励由 BuildPanel 展示 |
+| [AcademyHud.ts](../src/ui/AcademyHud.ts) | 波次、目标、暂停与失败。战斗状态由 CombatHud 显示，奖励由 BuildPanel 展示 |
 
 场景暂停时冻结物理、战斗计时与补间，清空玩家输入。波次结束时清空物理敌人组，当前场景复用组碰撞器。场景关闭时注销输入监听，Phaser 释放剩余场景对象、补间及碰撞器。第一关和训练场的 `T` 均重建当前玩法现场，`M` 返回菜单。
 
@@ -131,7 +133,7 @@
 | [GardenAttackCadence.ts](../src/enemies/GardenAttackCadence.ts) | 分别为同群的起手和预计出手留出间隔。场景优先更新最久未起手的异种，减少前排反复抢占时机 |
 | [gardenAttackPath.ts](../src/levels/gardenAttackPath.ts) | 按身体半宽或孢子半径截停攻击路径，预警和出招使用同一条路径。生效时扫过各更新间已走的路段，并用地图视线阻止隔墙判定 |
 | [GardenSporeVolleys.ts](../src/enemies/GardenSporeVolleys.ts) | 管理已射出的孢子。每轮最多结算一次，已射出的孢子在施放者死亡后仍可飞行，清场或结算时收回 |
-| [ExpeditionHud.ts](../src/ui/ExpeditionHud.ts) | 空中庭院和教学楼共用的生命、闪避、目标提示及弹窗。通讯台词沿用章节数据，按台词类型呈现 |
+| [ExpeditionHud.ts](../src/ui/ExpeditionHud.ts) | 空中庭院和教学楼共用的区域、波次、目标提示及弹窗。短字幕沿用章节数据，按台词类型呈现姓名签及正文 |
 
 [ExpeditionRun](../src/upgrades/ExpeditionRun.ts) 扩展 `RunState`，记录本局起点。地图编号用于加载地形，`run.stage` 标识强化进度。庭院的东侧入口、失重观测露台和教学楼的断裂走廊、晶化实验区依次调用 `clear(1…4)`。花廊和教室直接开放出口。商店通过 `depart(offerId)` 核销当前奖励，第四次离店后进入 `boss` 阶段，经过稳定区通讯和补给后前往天台。死亡、重开和返回菜单会终止旧出勤，重新出勤创建独立实例。
 
@@ -157,7 +159,7 @@
 
 [SchoolEncounter.ts](../src/enemies/SchoolEncounter.ts) 管理教学楼出生预警、存活计数和波次，复用庭院的敌群警戒、错峰与命中结算。两个大场景通过 [GardenBattlefield.ts](../src/levels/GardenBattlefield.ts) 向敌人提供寻路和攻击路径。棱镜卫士使用同一异种状态机，独立配置举盾减伤、锁向盾击和后摇。玩家攻击来源由出勤场景传入，沿用现有伤害请求。
 
-地图图像按进入的地图加载。教学楼通过 `CombatController` 和 `CombatView` 接入技能、属性和受击结算。交互由角色中心到交互点的距离触发。断裂走廊与晶化实验区完成强化整备后开放目标。失重教室清场后开放出口，实验区校准节点后开放前往稳定区的裂口。暂停和商店冻结战斗时钟和 Arcade Physics，剧情期间角色效果计时保持暂停。场景关闭时注销键鼠监听，由 Phaser 释放场景碰撞器及特效。
+地图图像按进入的地图加载。教学楼通过 `CombatController` 和 `CombatView` 接入技能、属性和受击结算。交互由角色中心到交互点的距离触发。断裂走廊与晶化实验区完成强化整备后开放目标。失重教室清场后开放出口。实验区同时加载闭合底图和裂隙图层，关店时裂隙图层与单一 `goal` 锚点同步淡入。交互时画面淡出并沿 `next` 进入稳定区，同时传递本局状态和配乐。暂停和商店冻结战斗时钟和 Arcade Physics，剧情期间角色效果计时保持暂停。场景关闭时注销键鼠监听，由 Phaser 释放场景碰撞器及特效。
 
 [SchoolMusic.ts](../src/core/SchoolMusic.ts) 管理一轮教学楼调查的音乐实例和相对增益。教学楼入口、三张战斗地图、稳定区和通讯在转场时交接同一个实例，保留播放位置。通讯提示期间的短暂降音按音效实际时长计算。音乐跟随教学楼暂停和继续，出勤失败后淡出，重开或返回主菜单时释放。增益以战斗音量为基准，并受背景音乐滑块控制。
 

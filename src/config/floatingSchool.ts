@@ -2,7 +2,8 @@ import stableNodeArt from "../../art/reference/rooftop-intro/stable-node-map.png
 import entranceArt from "../assets/levels/floating-school-entrance.png";
 import corridorArt from "../assets/levels/floating-school-corridor.png";
 import classroomArt from "../assets/levels/floating-school-classroom.png";
-import labArt from "../assets/levels/floating-school-lab.png";
+import labArt from "../assets/levels/floating-school-lab-closed.png";
+import labRiftArt from "../assets/levels/floating-school-lab-teleporter.png";
 import type { Point } from "../core/contracts";
 import type { GardenMonsterKind } from "./skyGarden";
 
@@ -16,6 +17,7 @@ type SchoolMap = {
   section: string;
   texture: string;
   url: string;
+  rift?: { texture: string; url: string };
   spawn: Point;
   bounds: SchoolBounds;
   barriers: readonly SchoolBounds[];
@@ -88,11 +90,12 @@ export const floatingSchool: Record<SchoolStage, SchoolMap> = {
   lab: {
     name: "晶化实验区", section: "错位的教学楼    3 / 3",
     texture: "floating-school-lab", url: labArt,
+    rift: { texture: "floating-school-lab-rift", url: labRiftArt },
     spawn: { x: 162, y: 248 },
     bounds: [114, 212, 1192, 623],
-    barriers: [[990, 212, 1192, 237], [1084, 278, 1177, 331]],
-    goal: { x: 1129, y: 354, name: "稳定节点", action: "重算返航坐标" },
-    exit: { x: 1047, y: 264, name: "天台裂口", action: "进入稳定区" },
+    barriers: [[990, 212, 1192, 237], [1030, 302, 1124, 330]],
+    // 锚点在台座正前方，与传送台和背后的裂隙同轴。
+    goal: { x: 1077, y: 350, action: "传送至稳定区" },
     next: "stable",
     waves: [
       [[["d", 344, 393], ["d", 477, 301], ["s", 460, 443]], [["b", 761, 528], ["d", 675, 545], ["s", 579, 565]]],

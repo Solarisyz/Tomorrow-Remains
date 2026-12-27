@@ -1,10 +1,9 @@
 import Phaser from "phaser";
-import { linked } from "../config/resonance";
 import { buildSheet } from "../ui/BuildSheet";
 import { restartKey } from "../core/keyBindings";
 import { TrainingHud } from "../ui/TrainingHud";
 import { DebugPanel } from "../ui/DebugPanel";
-import { button } from "../ui/academyWidgets";
+import { action } from "../ui/Skyline";
 import type { GameScene } from "./GameScene";
 import { sceneKeys } from "./sceneKeys";
 
@@ -18,7 +17,8 @@ export class UIScene extends Phaser.Scene {
 
   create({ gameplay }: { gameplay: GameScene }): void {
     this.gameplay = gameplay;
-    const hud = new TrainingHud(this, (index, action) => gameplay.adjustSkill(index, action));
+    const hud = new TrainingHud(this, (index, action) => gameplay.adjustSkill(index, action),
+      () => gameplay.togglePause(), () => gameplay.restartTraining(), () => returnToMenu(), !!gameplay.trial);
     this.debug = new DebugPanel(this);
     hud.showHealth(gameplay.playerHealth);
     hud.showCharacter(gameplay.player.character);
@@ -26,7 +26,7 @@ export class UIScene extends Phaser.Scene {
     const keyboard = this.input.keyboard!;
     const switchCharacter = () => hud.showCharacter(gameplay.switchCharacter());
     keyboard.addKey("C").on("down", switchCharacter);
-    button(this, 990, 64, 148, "切换角色 · C", switchCharacter);
+    action(this, 990, 64, 148, "切换角色 · C", switchCharacter);
     let sheet: Phaser.GameObjects.Container | undefined;
     const closeSheet = () => {
       sheet?.destroy();
@@ -44,7 +44,7 @@ export class UIScene extends Phaser.Scene {
       gameplay.togglePause();
     };
     keyboard.addKey("B").on("down",edit);
-    const build = button(this,1149,662,150,"构筑调试 · B",edit,true);
+    const build = action(this,1149,662,150,"构筑调试 · B",edit,"orange");
     keyboard.addKey("ESC").on("down", () => sheet ? closeSheet() : gameplay.togglePause());
     keyboard.addKey(restartKey).on("down", () => gameplay.restartTraining());
     keyboard.addKey("R").on("down", () => {
@@ -74,11 +74,10 @@ export class UIScene extends Phaser.Scene {
       } else this.scene.start(sceneKeys.menu);
     };
     keyboard.addKey("M").on("down", returnToMenu);
-    button(this, 1154, 64, 140, gameplay.trial ? "返回商店 · M" : "返回菜单 · M", returnToMenu);
+    action(this, 1154, 64, 140, gameplay.trial ? "返回商店 · M" : "返回菜单 · M", returnToMenu);
     const refreshSkills = () => {
       const ready = !paused && gameplay.combat.state === "idle";
       build.setAlpha(ready ? 1 : 0.45);
-      hud.showCombo(linked(gameplay.training.ranks,"rush"));
       hud.showSkills(gameplay.combat.run.slots, ready);
     };
     refreshSkills();

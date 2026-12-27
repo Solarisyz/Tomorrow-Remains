@@ -84,10 +84,7 @@ export class ResonanceEffects {
     for (const s of this.run.slots) {
       if (s?.remaining && (!best || s.remaining < best.remaining)) best = s;
     }
-    if (best) {
-      recharge(best, best.remaining);
-      this.announce("回闪 · " + (this.run.slots[0] === best ? "Q" : "E") + " 就绪");
-    }
+    if (best) recharge(best, best.remaining);
   }
 
   contact(instance: number, point: Point, stage: number, flash: boolean, charged: boolean) {
@@ -104,10 +101,7 @@ export class ResonanceEffects {
     }
     if (stage === 3 && ranks.blade) {
       this.pulse("quake", point);
-      if (linked(ranks, "cycle")) {
-        this.charge();
-        this.announce("流刃");
-      }
+      if (linked(ranks, "cycle")) this.charge();
     }
   }
 }

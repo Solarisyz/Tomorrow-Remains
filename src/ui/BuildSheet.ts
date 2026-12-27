@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { attributes, skillDescription, skillName, skills, type Attribute } from "../config/build";
-import { links, linkIds, linked, paths, rankSymbols, resonance, type Path } from "../config/resonance";
+import { paths, rankSymbols, resonance, type Path } from "../config/resonance";
 import { initial } from "../player/PlayerStats";
 import type { RunState } from "../upgrades/RunState";
 import { rankBudget, TrainingRun } from "../upgrades/TrainingRun";
@@ -34,19 +34,19 @@ export function buildSheet(scene: Phaser.Scene, run: RunState, close: () => void
     return item;
   };
   const text = (x: number,y: number,msg: string,size: number,color = "#e9f8ff",max = 1120,bold = false) => {
-    const t = label(scene,x,y,msg,size,color,bold).setOrigin(0,0.5).setScrollFactor(0);
+    const t = label(scene,x,y,msg,size,color,bold).setResolution(2).setOrigin(0,0.5).setScrollFactor(0);
     if (t.width > max) t.setScale(max/t.width);
     box.add(t);
     return t;
   };
   const button = (x: number,y: number,w: number,title: string,fn: () => void,enabled = true) => {
-    const r = rect(x,y,w,w <= 40 ? 27 : 40, enabled ? 0x204761 : 0x162d40).setStrokeStyle(1,0x44728b);
+    const r = rect(x,y,w,w <= 40 ? 27 : 40, enabled ? 0x0751c6 : 0x162d40).setStrokeStyle(1,0x789dee);
     text(x,y,title,16,enabled ? "#affcff" : "#698391",w-4,true).setOrigin(0.5);
     if (!enabled) return;
     let armed = false;
     r.setInteractive({useHandCursor:true})
-      .on("pointerover",() => r.setFillStyle(0x166677))
-      .on("pointerout",() => { armed = false; r.setFillStyle(0x204761); })
+      .on("pointerover",() => r.setFillStyle(0xeb7300))
+      .on("pointerout",() => { armed = false; r.setFillStyle(0x0751c6); })
       .on("pointerdown",(p: Phaser.Input.Pointer) => { armed = p.button === 0; })
       .on("pointerup",() => { if (armed) fn(); armed = false; });
   };
@@ -63,15 +63,16 @@ export function buildSheet(scene: Phaser.Scene, run: RunState, close: () => void
   }
   function draw() {
     box.removeAll(true);
-    rect(640,360,1280,720,0x04101e,0.85).setInteractive();
-    rect(640,360,1140,650,0x0f2134).setStrokeStyle(1,0x51788f);
+    rect(640,360,1280,720,0x041c58).setInteractive();
+    rect(640,360,1140,650,0x092671).setStrokeStyle(1,0xc6dcff);
+    rect(83,79,6,35,0xff8300);
     text(105,79,practice ? "训练构筑" : "本局构筑",28,"#effcff",300,true);
     const info = practice ? "独立试招    /    共鸣 " + practice.spent + " / " + rankBudget + "    /    属性每项最多加 8 次"
       : "生命 " + run.hp.state.current + " / " + run.hp.state.max + "     护盾 " + run.shield + "     金币 " + run.gold;
     text(1172,79,info,16,"#a6e6ef").setOrigin(1,0.5);
     run.slots.forEach((s,i) => {
       const x = 105 + i*544;
-      rect(x+262,157,524,80,0x183750);
+      rect(x+262,157,524,80,0x1244ae);
       text(x+16,138,(i ? "E    " : "Q    ") + (s ? skillName(s) + "  Lv." + s.level : "空槽"),18,"#c4fcff",338,true);
       if (!s) return;
       const cd = run.cooldown(s.id, s.level);
@@ -80,10 +81,10 @@ export function buildSheet(scene: Phaser.Scene, run: RunState, close: () => void
     });
     const fixed = run.stats.permanent(), mods = run.stats.modifiers();
     const columns = [117,222,299,376,452];
-    ["属性","基础","常驻","当前","修正来源"].forEach((s,i) => text(columns[i],230,s,14,"#85c3d7"));
+    ["属性","基础","常驻","当前","修正来源"].forEach((s,i) => text(columns[i],230,s,14,"#c3dfff"));
     (Object.keys(attributes) as Attribute[]).forEach((k,i) => {
       const y = 266 + i*39;
-      if (!(i%2)) rect(367,y,524,37,0x152e43);
+      if (!(i%2)) rect(367,y,524,37,0x0e3284);
       text(columns[0],y,attributes[k][0],16);
       [initial[k],fixed[k],run.stats.value[k]].forEach((n,j) =>
         text(columns[j+1],y,value(k,n),16,j === 2 ? "#8cfddd" : "#bed9ed",67));
@@ -91,28 +92,22 @@ export function buildSheet(scene: Phaser.Scene, run: RunState, close: () => void
       text(columns[4],y,changes.join(" · ") || "—",13,"#b4cbde",practice ? 94 : 165);
       controls(588,y,k);
     });
-    text(655,230,"共鸣路线     /     悬停阶位名查看效果",15,"#85c3d7");
+    text(655,230,"共鸣路线     /     悬停阶位名查看效果",15,"#c3dfff");
     paths.forEach((path,i) => {
-      const y = 267 + i*74, rank = run.ranks[path], route = resonance[path];
+      const y = 279 + i*108, rank = run.ranks[path], route = resonance[path];
       const ink = "#" + route.color.toString(16);
-      rect(912,y+13,520,67,0x142c41);
-      rect(652,y+13,3,65,route.color,rank ? 1 : 0.4);
+      rect(912,y+17,520,93,0x11378e);
+      rect(652,y+17,4,91,route.color,rank ? 1 : 0.4);
       text(665,y,route.name + " " + rankSymbols[rank],16,ink,85,true);
       const main = route.tiers[Math.max(0,rank-1)][1];
-      const description = text(665,y+28,main,14,rank ? "#e1edf5" : "#8ca4b5",495);
+      const description = text(665,y+35,main,14,rank ? "#e1edf5" : "#c1d5ff",495);
       route.tiers.forEach(([name,body],n) => {
         const x = 759+n*82;
-        const item = text(x,y,rankSymbols[n+1] + " " + name,14,rank > n ? ink : "#8299ad",77);
+        const item = text(x,y,rankSymbols[n+1] + " " + name,14,rank > n ? ink : "#b0cfff",77);
         const show = (s: string) => description.setText(s).setScale(Math.min(1,495/description.width));
         item.setInteractive().on("pointerover",() => show(body)).on("pointerout",() => show(main));
       });
       controls(1130,y,path);
-    });
-    text(655,480,"联动     /     两条路线合计至少三阶，各至少一阶",15,"#85c3d7");
-    linkIds.forEach((id,i) => {
-      const link = links[id], ink = linked(run.ranks,id) ? "#ffe19c" : "#92a9ba";
-      text(655,510 + i*26,(linked(run.ranks,id) ? "◆ " : "◇ ") + link.name + "  " +
-        link.pair.map(p => resonance[p].name).join("+") + "   " + link.text,14,ink,516);
     });
     text(108,580,"普攻加成 " + Math.round(run.stats.value.normal*100) + "%    技能加成 " +
       Math.round(run.stats.value.skill*100) + "%    通用增伤 " + Math.round(run.stats.value.bonus*100) + "%",14,"#b0ccdc");

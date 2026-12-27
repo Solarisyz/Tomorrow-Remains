@@ -2,6 +2,19 @@
 
 运行时素材入口为 [assets.ts](../src/core/assets.ts)。
 
+## 晴空航线界面
+
+[界面图集](../src/assets/ui/skyline.png) 为 1254 × 1254 的透明 PNG。由 OpenAI 内置 ImageGen 生成，提示要求为四行四列的日系学园动作游戏图标，蓝白描边、赛璐璐高光，物品独立居中，无文字。当前用于 Demo，发布前核对许可和署名。
+
+| 行 | 从左至右 |
+|---|---|
+| 1 | 瞬影突进、回旋斩、月牙剑气、超载模式 |
+| 2 | 能量护盾、重力领域、精准反击、雷霆落刃 |
+| 3 | 小型修复剂、大型修复剂、攻击模块、生命模块 |
+| 4 | 冷却模块、升级芯片、技能抽取券、金币 |
+
+[Skyline.ts](../src/ui/Skyline.ts) 在启动时将图集等分为 16 帧并缩采样，运行时复用[朝雾凛立绘](../art/reference/character%20portrait/cp01.png)制作头像与漫画切入。主菜单复用[庭院背景](../art/reference/background/04-garden.png)。立绘和背景沿用原素材的许可状态。纸鹤、航线标牌、条码和速度线由 Phaser 绘制。
+
 ## 角色 E 参考包
 
 下列文件来自用户提供的 `E_handoff.zip`，用于角色美术交接。提示词将角色描述为原创，包内未注明作者、署名方式或可发布许可。参考包存放在 Vite 的运行时资源目录之外。
@@ -131,7 +144,8 @@
 | [floating-school-entrance.png](../src/assets/levels/floating-school-entrance.png) | 教学楼前坪、休息站和入楼前的通讯背景 |
 | [floating-school-corridor.png](../src/assets/levels/floating-school-corridor.png) | 断裂走廊、西翼至东翼的南侧通路 |
 | [floating-school-classroom.png](../src/assets/levels/floating-school-classroom.png) | 漂浮的教室陈设和窗外倒悬的晴海市 |
-| [floating-school-lab.png](../src/assets/levels/floating-school-lab.png) | 晶化地面、稳定节点及通往上层的裂口 |
+| [floating-school-lab-closed.png](../src/assets/levels/floating-school-lab-closed.png) | 1672 × 941 PNG，入场底图。OpenAI 内置 ImageGen 在下列裂隙画面上保留传送台，补绘裂隙处的窗墙及地面 |
+| [floating-school-lab-teleporter.png](../src/assets/levels/floating-school-lab-teleporter.png) | 1672 × 941 PNG，整备后淡入的裂隙图层。OpenAI 内置 ImageGen 基于[实验区底图](../src/assets/levels/floating-school-lab.png)局部编辑，将传送台移至裂隙正前方 |
 | [school-prism-guard-views.png](../src/assets/levels/school-prism-guard-views.png) | 2172 × 724 RGBA PNG，棱镜卫士正面、朝左侧面与背面。朝右镜像侧面，帧裁切、脚底支点和缩放见 [assets.ts](../src/core/assets.ts) |
 | [solace.mp3](../src/assets/audio/battle/solace.mp3)，`school-solace` | Scott Buckley 作曲的[《Solace》](https://www.scottbuckley.com.au/library/solace/)，用户提供的原始 MP3。教学楼入口按需加载，从休息站到通讯及三小关连续播放 |
 | [rapid5.mp3](../src/assets/audio/battle/rapid5.mp3) | PeriTune（むつき醒 / Sei Mutsuki）作曲的[《Rapid5》](https://peritune.com/blog/2021/03/15/rapid5/)，用户提供的原始 MP3。天台战开始时循环播放，暂停时同步暂停 |
@@ -163,6 +177,14 @@
 晶化实验区
 
 > Map: split-level science lab and stable anchor room, top-down orthographic cutaway. One broad rectangular playable science lab platform with x13–88% y33–82% floor. Left edge and rear have low cabinets, glass sample vials and neatly integrated white lab benches hugging walls. The entire MIDDLE of the walkable floor has been replaced by an extensive FLUSH flat sheet of transparent faceted ice-blue crystal fused to pearl tiles, pale and legible, with visible slab beneath it. Upper left wall has lab doorway. On the right half of the back wall at x75% y30% show a distinct tall thin vertical space rift of icy white-lavender light, revealing a separate offset upper school landing visible through the tear; dark violet clouds beyond. Small compact floor-mounted technical anchor on the right side near the rift with a turquoise ring, no other main objects in the middle. Magical sci-fi refractions, spare blue-violet atmosphere and clear continuous route across the solid crystal floor.
+
+晶化实验区传送台对齐提示词
+
+> Precise object edit of the supplied game level bitmap, the edit target. Preserve the original ultra-wide 16:9 frame, white-blue anime environment painting, pixel composition, perspective, floor geometry, lab furniture, railings, and the rift itself. Make ONLY one small local object move in the upper-right of the image. The existing single cyan circular teleporter is now slightly to the right of the purple vertical rift. Slide the entire teleporter with contact shadow about 70 original-image pixels directly LEFT (its current cyan disc center is about x=1477/y=389 of 1672x941, target x≈1407/y≈389, i.e. 84.2% width and 41.3% height). Keep its size/design and y level, so it is symmetrically centered below the bottom of the vertical tear, visibly on the lab floor in FRONT of the rift. The glowing cracks frame it from behind, and the school landing inside the rift visually reads as the teleport destination. Fill the original moved object's footprint with continuous existing pearl floor tiles and restore straight grout lines in exactly the same grid. There is ONE pad in the image. Do not recrop, repaint the rest of the map, move the rift, shift background or architecture, add objects, effects, arrows, marks, labels, text, UI, player, or symbols. Render the full scene without a border.
+
+晶化实验区闭合画面提示词
+
+> Precise object edit, closed-rift variant of the supplied original Japanese anime game map. This image is the direct edit target. Preserve the exact 1672×941 full-bleed framing, 16:9 camera, visual style, colors, tile grid, walls, railings, every major prop and all geometry outside the tear. In the upper-right ONLY, erase the entire two-sided vertical violet lightning rift behind the cyan teleporter, including both bright edges, purple interior, the bridge and building seen through it, its glow and reflection. Carefully reconstruct that narrow strip with the natural continuation of this lab's existing rear windows, white ceramic sill and pale floor tiles, connecting to the existing curved right wall; continue the natural exterior sky above the existing roofline. Nothing supernatural or door-like is present behind the teleporter in this sealed state. Preserve the circular cyan teleporter at x=1407 y=389 pixel-for-pixel with the same orientation, size, blue glow and contact shadow, even the top of its fin. Preserve all left, center, bottom and far right details and the clean original grid. One pad, no added window frames outside the repaired region, no new props, text, characters, UI, border or recrop. This closed still must line up precisely when crossfading to the supplied original.
 
 ### 棱镜卫士图集提示词
 
@@ -213,7 +235,7 @@
 | [背景 04](../art/reference/background/04-garden.png)、[对话框参考](../art/reference/background/dialogue-panel.png) | 空中庭院和对话框布局参考，存于美术参考目录 |
 | [角色 A 预览](../art/reference/character%20portrait/A-preview.png) | 立绘应用预览，存于美术参考目录 |
 
-通讯胸像在 [StoryDialogue.ts](../src/ui/StoryDialogue.ts) 中按通话窗口裁切。活动室对话时，背景与立绘之间叠加一层轻微暗色，以突出人物和字幕。
+真帆通讯窗复用原有透明立绘。[StoryDialogue.ts](../src/ui/StoryDialogue.ts) 将立绘等比缩采样为双倍分辨率的胸像纹理，保留发梢和透明边缘。活动室对话时，背景与立绘之间叠加一层轻微暗色，以突出人物和字幕。
 
 开场空气声、校铃和手机通知音由 OpenAI Sound 根据第一章演出要求生成，由 48 kHz、16-bit 立体声 WAV 转码为 MP3，按 Demo 占位素材管理。序幕场景按需加载音轨。
 

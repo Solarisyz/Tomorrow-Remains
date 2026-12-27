@@ -133,6 +133,7 @@ it("联动只在两条路线合计达到三阶时生效，破阵改接下劈且�
   expect(c.comboIndex).toBe(3);
   step(0.26);
   expect(effects.charges).toBe(1);
+  expect(effects.notice).not.toContain("流刃");
 });
 
 it("回闪只回充冷却最短技能的一次，不重复补满双闪", () => {
@@ -142,4 +143,5 @@ it("回闪只回充冷却最短技能的一次，不重复补满双闪", () => {
   step(0,"dodge"); c.evadeContact(origin); c.evadeContact(origin);
   expect(run.slots[0]?.remaining).toBe(2);
   expect(run.slots[1]).toMatchObject({ remaining:3.5,charges:1 });
+  expect(c.skills.resonance.notice).not.toContain("回闪");
 });

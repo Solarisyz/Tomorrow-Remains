@@ -17,7 +17,8 @@ import { SkyRayView } from "../enemies/SkyRayView";
 import { constrain, floorPoint, polar } from "../levels/Rooftop";
 import { PlaceholderPlayer } from "../player/PlaceholderPlayer";
 import { rooftopDefeat, rooftopIntro } from "../story/chapterOne";
-import { button, label, palette } from "../ui/academyWidgets";
+import { cutIn, plate, navy, route, ticket, type, white, type TicketOption } from "../ui/Skyline";
+import { buildSheet } from "../ui/BuildSheet";
 import type { RunState } from "../upgrades/RunState";
 import { ExpeditionRun } from "../upgrades/ExpeditionRun";
 import { WeaponMount } from "../weapons/WeaponMount";
@@ -54,8 +55,8 @@ export class RooftopBattleScene extends Phaser.Scene {
   private floor!: Phaser.GameObjects.Image;
   private defeat?: RooftopDefeat;
   private modal?: Phaser.GameObjects.Container;
-  private hp!: Phaser.GameObjects.Text;
-  private status!: Phaser.GameObjects.Text;
+  private sheet?: Phaser.GameObjects.Container;
+  private status!: (text: string) => void;
   private bars!: Phaser.GameObjects.Graphics;
 
   constructor() { super(sceneKeys.rooftopBattle); }
@@ -67,6 +68,7 @@ export class RooftopBattleScene extends Phaser.Scene {
     this.safeUntil = 0;
     this.push = undefined;
     this.modal = undefined;
+    this.sheet = undefined;
     this.defeat = undefined;
   }
 
@@ -91,7 +93,7 @@ export class RooftopBattleScene extends Phaser.Scene {
       }
     }));
     this.combat.skills.blocked = point => polar(point).r > roof.edge;
-    this.view = new CombatView(this, this.combat, false, 689);
+    this.view = new CombatView(this, this.combat);
     this.view.render(this.player, this.weapon, this.controls.sample());
     this.createHud();
     this.drawHud();
@@ -128,7 +130,10 @@ export class RooftopBattleScene extends Phaser.Scene {
     combat.update(combatDt, input, player.position, ray.targets());
     const wasImmune = ray.immune;
     ray.update(dt, player.position, this.hurt);
-    if (!wasImmune && ray.immune) this.displace();
+    if (!wasImmune && ray.immune) {
+      this.displace();
+      cutIn(this,"二阶段");
+    }
     this.view.render(player, this.weapon, input, dt);
     if (this.safeUntil > ray.time && !this.view.feedback.playerImpact.active && !combat.isInvulnerable) {
       player.sprite.setAlpha(Math.floor(ray.time*15) % 2 ? 0.65 : 1);
@@ -170,36 +175,27 @@ export class RooftopBattleScene extends Phaser.Scene {
   };
 
   private createHud() {
-    const panels = this.add.graphics().setDepth(10).fillStyle(palette.ink, 0.94);
-    panels.fillRoundedRect(20, 18, 238, 64, 10).fillRoundedRect(1016, 18, 244, 52, 10)
-      .fillRoundedRect(304, 621, 672, 46, 9);
-    this.hp = label(this, 35, 28, "", 15, palette.text, true).setDepth(11);
-    this.status = label(this, 1138, 44, "", 17, palette.text, true).setOrigin(0.5).setDepth(11);
-    label(this, 323, 644, rooftopIntro.bossName, 19, palette.gold, true).setOrigin(0,0.5).setDepth(11);
+    this.status = route(this,"云上天台","第一章");
+    plate(this.add.graphics().setDepth(10),640,664,533,44,navy,white);
+    type(this,434,664,rooftopIntro.bossName,18,"#ffd483").setDepth(11);
     this.bars = this.add.graphics().setDepth(11);
   }
 
   private drawHud() {
-    const { ray, combat, run } = this;
-    const { current, max } = run.hp.state;
-    this.hp.setText("朝雾凛      " + current + " / " + max);
-    const dodge = combat.dodgeDirection ? combat.elapsed / combatConfig.dodgeDuration
-      : Number(!combat.stunned && (combat.state === "idle" || combat.canCancel || combat.skills.recovery));
+    const {ray} = this;
     const names = {
-      ready: "云上天台", swim: "巡游", turn: "转向", settle: "转向",
+      ready: "巡空鳐", swim: "巡游", turn: "转向", settle: "转向",
       lift: "晶翼横扫", wingWarn: "晶翼横扫", sweep: "晶翼横扫", brace: "低空掠击",
       rush: "低空掠击", fold: "晶羽扇射", open: "晶羽扇射", return: "归心", pillar: "金色光柱 · 无敌",
       warn: "圆环潮汐", shock: "圆环潮汐", rest: "收势", dead: "巡空鳐消散",
     };
     const wave = ray.action === "warn" || ray.action === "shock" ? "  " + (ray.wave+1) + " / " + skyRay.tide.waves.length : "";
-    this.status.setText((ray.phase ? "Ⅱ" : "Ⅰ") + "   ·   " + names[ray.action] + wave);
+    this.status((ray.phase ? "Ⅱ" : "Ⅰ") + "   ·   " + names[ray.action] + wave);
     const g = this.bars.clear();
-    g.fillStyle(0x385368).fillRect(36,53,206,8).fillRect(36,67,206,4).fillRect(404,638,550,12);
-    g.fillStyle(current <= max/3 ? 0xff8662 : 0x71efdf).fillRect(36,53,206*current/max,8);
-    g.fillStyle(0x90c7ff).fillRect(36,67,206*dodge,4);
-    g.fillStyle(ray.immune ? 0xfffee2 : ray.phase ? 0xffbd44 : 0x64cdf3)
-      .fillRect(404,638,550*ray.health.current/ray.health.max,12);
-    g.fillStyle(0xffffff).fillRect(404 + 550*skyRay.threshold,635,2,18);
+    g.fillStyle(0x3559aa).fillRect(488,657,390,14);
+    g.fillStyle(ray.immune ? 0xfffee2 : ray.phase ? 0xff9225 : 0x64eaff)
+      .fillRect(488,657,390*ray.health.current/ray.health.max,14);
+    g.fillStyle(white).fillRect(488+390*skyRay.threshold,654,2,20);
   }
 
   private freeze() {
@@ -230,15 +226,12 @@ export class RooftopBattleScene extends Phaser.Scene {
 
   private dialog(title: string) {
     const paused = this.phase === "paused";
-    const panel = this.modal = this.add.container(0,0,[
-      this.add.rectangle(640,360,1280,720,palette.ink,0.58).setInteractive(),
-      this.add.rectangle(640,360,650,214,palette.ink,0.98).setStrokeStyle(1,palette.sky),
-      label(this,640,303,title,29,palette.text,true).setOrigin(0.5),
-      label(this,640,354,"T  从天台重试     ·     M  返回主菜单",16,palette.muted).setOrigin(0.5),
-      button(this,paused ? 640 : 550,412,158,"从天台重试",this.restart,!paused),
-      button(this,paused ? 820 : 730,412,158,"返回主菜单",this.menu),
-    ]).setDepth(40);
-    if (paused) panel.add(button(this,460,412,158,"继续战斗",this.pauseBattle,true));
+    const options: TicketOption[] = [];
+    if (paused) options.push(["继续战斗",this.pauseBattle],["角色属性",() => {
+      this.sheet = buildSheet(this,this.run,() => this.sheet?.destroy());
+    }]);
+    this.modal = ticket(this,title,"T  从天台重试     /     M  返回主菜单",
+      [...options,["从天台重试",this.restart],["返回主菜单",this.menu]]);
   }
 
   private readonly pauseBattle = (event?: KeyboardEvent) => {
@@ -251,6 +244,8 @@ export class RooftopBattleScene extends Phaser.Scene {
       this.tweens.pauseAll();
       this.dialog("战斗暂停");
     } else if (this.phase === "paused") {
+      this.sheet?.destroy();
+      this.sheet = undefined;
       this.modal?.destroy();
       this.modal = undefined;
       this.controls.reset();

@@ -1,26 +1,70 @@
 import type Phaser from "phaser";
 import { storyTextures } from "../core/assets";
 import { speakers, type StoryLine } from "../story/chapterOne";
-import { label, palette } from "./academyWidgets";
+import { blue, crane, ink, navy, orange, plate, slash, stripes, type, white } from "./Skyline";
 
-const styles = {
-  thought: { color: "#455a79", accent: 0x798ab7 },
-  dialogue: { color: "#173852", accent: 0x3976a3 },
-  comms: { color: "#135269", accent: 0x1996a5 },
-};
+const portraitKey = "story-maho-receiver";
+const portraitWidth = 192;
+const portraitHeight = 144;
+const receiverX = 1114;
+const receiverY = 89;
+
+function prepareMahoPortrait(textures: Phaser.Textures.TextureManager): void {
+  if (textures.exists(portraitKey)) return;
+
+  const source = textures.get(storyTextures.portraits.maho).getSourceImage() as HTMLImageElement;
+  const texture = textures.createCanvas(portraitKey, portraitWidth * 2, portraitHeight * 2);
+  if (!texture) throw new Error("无法创建真帆通讯头像");
+
+  // 保留原始宽高比和透明边缘，仅裁掉下方衣身。双倍采样供窗口缩放使用。
+  const cropHeight = source.width * portraitHeight / portraitWidth;
+  const context = texture.context;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(source, 0, 0, source.width, cropHeight, 0, 0, texture.width, texture.height);
+  texture.refresh();
+}
+
+function createReceiver(scene: Phaser.Scene): Phaser.GameObjects.Container {
+  prepareMahoPortrait(scene.textures);
+  const frame = scene.add.graphics();
+  plate(frame, 0, 114, 224, 218, navy, 0, 0.06);
+  plate(frame, 0, 108, 224, 218, white, navy, 0.06);
+  plate(frame, 2, 19, 216, 38, blue, 0, 0.20);
+  crane(frame, -77, 18, 0.57);
+  stripes(frame, 69, 8, 21);
+
+  // 明底承托蓝发，斜线留在边缘，让面部和发梢保持干净。
+  frame.fillStyle(0xe1eeff).fillRect(-98, 44, 196, 144);
+  frame.fillStyle(0xf4f9ff).fillTriangle(-98, 44, 55, 44, -98, 188);
+  stripes(frame, 72, 118, 58, 0xb6d3ff, 1);
+  stripes(frame, -69, 50, 38, 0xb6d3ff, 1);
+
+  const maho = scene.add.image(0, 44, portraitKey)
+    .setDisplaySize(portraitWidth, portraitHeight).setOrigin(0.5, 0);
+  const footer = scene.add.graphics();
+  footer.lineStyle(1, 0xb6d3ff).lineBetween(-98, 188, 98, 188);
+  footer.fillStyle(orange).fillCircle(-89, 202, 4);
+  for (let i = 0; i < 4; i++) {
+    const height = 4 + i * 3;
+    footer.fillStyle(blue).fillRect(72 + i * 6, 208 - height, 4, height);
+  }
+  return scene.add.container(receiverX, receiverY, [
+    frame,
+    maho,
+    footer,
+    type(scene, -55, 19, speakers.maho, 17).setOrigin(0, 0.5),
+    type(scene, -78, 202, "通讯中", 13, ink).setOrigin(0, 0.5),
+  ]).setVisible(false);
+}
 
 export class StoryDialogue {
   private readonly narration: Phaser.GameObjects.Container;
   private readonly roomShade: Phaser.GameObjects.Rectangle;
-  private readonly panelShadow: Phaser.GameObjects.Rectangle;
-  private readonly panelBack: Phaser.GameObjects.Rectangle;
-  private readonly separator: Phaser.GameObjects.Rectangle;
   private readonly panel: Phaser.GameObjects.Container;
+  private readonly frame: Phaser.GameObjects.Graphics;
   private readonly rin: Phaser.GameObjects.Image;
   private readonly terminal: Phaser.GameObjects.Container;
   private readonly speaker: Phaser.GameObjects.Text;
-  private readonly nameBar: Phaser.GameObjects.Container;
-  private readonly accent: Phaser.GameObjects.Rectangle;
   private readonly body: Phaser.GameObjects.Text;
   private readonly hint: Phaser.GameObjects.Text;
   private readonly controls: Phaser.GameObjects.Container;
@@ -35,45 +79,20 @@ export class StoryDialogue {
       .setOrigin(0).setDepth(-0.5).setVisible(false);
     this.rin = scene.add.image(367, 649, storyTextures.portraits.rin)
       .setOrigin(0.5, 1).setDisplaySize(434, 542).setVisible(false);
+    this.terminal = createReceiver(scene);
 
-    const receiverLeft = 820;
-    const receiverTop = 90;
-    const receiverWidth = 368;
-    const receiverHeight = 405;
-    const headerHeight = 35;
-    const portraitInset = 8;
-    const receiver = scene.add.rectangle(receiverLeft, receiverTop, receiverWidth, receiverHeight, 0xeaf8ff)
-      .setOrigin(0).setStrokeStyle(1, 0xa0dce9);
-    const receiverHead = scene.add.rectangle(receiverLeft, receiverTop, receiverWidth, headerHeight, 0x123b55)
-      .setOrigin(0);
-    const receiverLight = scene.add.circle(receiverLeft + 17, receiverTop + headerHeight / 2, 4, palette.sky);
-    const receiverTitle = label(scene, receiverLeft + 30, receiverTop + 8, "通讯中", 15, palette.text, true);
-    const maho = scene.add.image(
-      receiverLeft + receiverWidth / 2, receiverTop + headerHeight + portraitInset, storyTextures.portraits.maho,
-    ).setOrigin(0.5, 0);
-    const portraitScale = 456 / maho.width;
-    const cropWidth = Math.floor((receiverWidth - 2) / portraitScale);
-    const cropHeight = Math.floor((receiverHeight - headerHeight - portraitInset - 1) / portraitScale);
-    maho.setScale(portraitScale).setCrop(Math.floor((maho.width - cropWidth) / 2), 0, cropWidth, cropHeight);
-    this.terminal = scene.add.container(0, 0, [
-      receiver, maho, receiverHead, receiverLight, receiverTitle,
-    ]).setVisible(false);
-
-    this.panelShadow = scene.add.rectangle(640, 594, 1120, 148, palette.ink, 0.20);
-    this.panelBack = scene.add.rectangle(640, 588, 1120, 148, palette.light, 0.97)
-      .setStrokeStyle(1, 0xb2d9e6);
-    this.accent = scene.add.rectangle(83, 588, 6, 148, palette.sky);
-    this.separator = scene.add.rectangle(640, 568, 1054, 1, 0xc3dbe6);
-    this.speaker = label(scene, 113, 534, "", 22, "#173852", true);
-    this.nameBar = scene.add.container(0, 0, [this.separator, this.speaker]).setVisible(false);
-    this.body = label(scene, 113, 587, "", 26, "#173852");
+    this.frame = scene.add.graphics();
+    this.speaker = type(scene, 190, 0, "", 18).setOrigin(0, 0.5);
+    this.body = type(scene, 151, 0, "", 25, ink).setOrigin(0, 0.5)
+      .setFontStyle("normal").setWordWrapWidth(964, true).setLineSpacing(5);
     this.panel = scene.add.container(0, 0, [
-      this.panelShadow, this.panelBack, this.accent, this.nameBar, this.body,
+      this.frame, this.speaker, this.body,
     ]).setVisible(false);
 
-    const controlPlate = scene.add.rectangle(1088, 686, 224, 31, 0x112c47, 0.88)
-      .setStrokeStyle(1, 0x83c4d9, 0.6);
-    this.hint = label(scene, 1178, 686, "", 14, palette.text, true).setOrigin(1, 0.5);
+    const controlPlate = scene.add.graphics();
+    plate(controlPlate, 1058, 685, 252, 28, navy, white);
+    stripes(controlPlate, 1153, 678, 14, orange, 2);
+    this.hint = type(scene, 1049, 685, "", 14);
     this.controls = scene.add.container(0, 0, [controlPlate, this.hint]).setVisible(false);
   }
 
@@ -81,30 +100,20 @@ export class StoryDialogue {
     let subtitle = line.text;
     if (line.kind === "narration") {
       this.roomShade.setVisible(false);
+      this.rin.setVisible(false);
       this.panel.setVisible(false);
-      const text = label(this.scene, 0, 270 + this.narrationLines * 64, subtitle, 30, palette.text);
-      text.setX((this.scene.scale.gameSize.width - text.width) / 2).setText("");
+      const text = type(this.scene, this.scene.scale.gameSize.width / 2, 286 + this.narrationLines * 64, "", 30)
+        .setFontStyle("normal");
       this.narration.add(text).setVisible(true);
       this.narrationLines++;
       this.activeText = text;
     } else {
       this.roomShade.setVisible(true);
       this.narration.setVisible(false);
-      const style = styles[line.kind];
       const isThought = line.kind === "thought";
       subtitle = isThought ? `（${line.text}）` : `「${line.text}」`;
       this.rin.setVisible(!this.overMap).setTint(line.speaker === "rin" ? 0xffffff : 0xedf3fa);
-      // 紧凑布局给画面下方的道具留出空间。
-      const height = compact ? 76 : 148;
-      const centerY = compact ? 630 : 588;
-      this.panelShadow.setY(centerY + 6).setSize(1120, height);
-      this.panelBack.setY(centerY).setSize(1120, height);
-      this.accent.setY(centerY).setSize(6, height).setFillStyle(style.accent);
-      this.separator.setY(compact ? 622 : 568);
-      this.speaker.setY(compact ? 600 : 534).setFontSize(compact ? 17 : 22).setText(speakers[line.speaker]);
-      this.nameBar.setVisible(!isThought);
-      const bodyY = compact ? (isThought ? 614 : 630) : (isThought ? 573 : 587);
-      this.body.setY(bodyY).setFontSize(compact ? 23 : 26).setColor(style.color);
+      this.drawPanel(line, compact);
       this.panel.setVisible(true);
       this.activeText = this.body;
     }
@@ -113,20 +122,57 @@ export class StoryDialogue {
     return subtitle;
   }
 
+  private drawPanel(line: Exclude<StoryLine, { kind: "narration" }>, compact: boolean): void {
+    const thought = line.kind === "thought";
+    const comms = line.kind === "comms";
+    // 窄版给片尾证件留出空间。姓名签悬在上缘，正文可以使用整块票面。
+    const height = compact ? 64 : 110;
+    const centerY = 660 - height / 2;
+    const headerY = 660 - height + 3;
+    const frame = this.frame.clear();
+    plate(frame, 640, centerY + 6, 1064, height, navy, 0, 0.23);
+    plate(frame, 640, centerY, 1064, height, thought ? 0xebf3ff : white, blue, 0.23);
+    const flagTop = 670 - height;
+    const flagLeft = 115 - height * 0.115;
+    frame.fillStyle(orange).fillPoints([
+      { x: flagLeft, y: 650 }, { x: flagLeft + 7, y: 650 },
+      { x: 134 + height * 0.115, y: flagTop }, { x: 127 + height * 0.115, y: flagTop },
+    ], true);
+    stripes(frame, 1101, 634, 16, orange, 2);
+    if (!thought) {
+      plate(frame, 221, headerY, comms ? 222 : 198, 37, comms ? navy : blue, white);
+      if (comms) {
+        for (let i = 0; i < 4; i++) {
+          const size = 5 + i * 3;
+          frame.fillStyle(0x78eaff).fillRect(131 + i * 6, headerY + 7 - size, 4, size);
+        }
+      } else {
+        crane(frame, 153, headerY, 0.65);
+      }
+    }
+    this.speaker.setPosition(comms ? 165 : 178, headerY)
+      .setText(thought ? "" : speakers[line.speaker]).setVisible(!thought);
+    this.body.setY(centerY + (thought ? 0 : 7)).setFontSize(compact ? 22 : 25)
+      .setColor(thought ? "#25498e" : ink);
+  }
+
   setText(text: string, complete: boolean): void {
     this.activeText.setText(text);
-    this.hint.setText(complete ? "点击 / Enter 继续  ▸" : "点击 / Enter 显示全文");
+    this.hint.setText(complete ? "点击 / Enter  继续  ›" : "点击 / Enter  显示全文");
   }
 
   connect(onReady: () => void): void {
     this.panel.setVisible(false);
     this.controls.setVisible(false);
-    this.terminal.setVisible(true).setAlpha(0);
-    this.scene.tweens.add({ targets: this.terminal, alpha: 1, duration: 450, ease: "Sine.Out", onComplete: onReady });
+    this.terminal.setX(receiverX + 18).setVisible(true).setAlpha(0);
+    slash(this.terminal, -90, 216, 124);
+    this.scene.tweens.add({
+      targets: this.terminal, x: receiverX, alpha: 1, duration: 450, ease: "Sine.Out", onComplete: onReady,
+    });
   }
 
   fadeOut(onComplete: () => void): void {
-    const targets = [this.narration, this.panel, this.controls, ...(this.overMap ? [this.roomShade, this.terminal] : [])];
+    const targets = [this.narration, this.panel, this.controls, this.roomShade, this.terminal];
     this.scene.tweens.add({
       targets,
       alpha: 0, duration: 220, ease: "Sine.In",

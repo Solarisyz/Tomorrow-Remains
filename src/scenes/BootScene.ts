@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { registerSkyline } from "../ui/Skyline";
 import { preloadAssets, registerGardenFrames } from "../core/assets";
 import { sceneKeys } from "./sceneKeys";
 
@@ -20,6 +21,7 @@ export class BootScene extends Phaser.Scene {
       }).setOrigin(0.5);
       return;
     }
+    registerSkyline(this.textures);
     registerGardenFrames(this.textures);
     this.scene.start(sceneKeys.menu);
   }
