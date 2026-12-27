@@ -6,7 +6,7 @@ import { DamageResolver } from "../../src/combat/DamageResolver";
 import { CombatController } from "../../src/combat/CombatController";
 import { ActionButtons } from "../../src/core/inputState";
 import { academyAttacks } from "../../src/levels/AcademySlash";
-import { skills, type Skill } from "../../src/config/build";
+import { coins, goods, skills, type Skill } from "../../src/config/build";
 
 const origin = { x: 0, y: 0 },
   aim = { x: 1, y: 0 };
@@ -166,11 +166,11 @@ it("V10 两栏二级仍能抽到升级卡，取消替换无损失", () => {
   const { run: r } = setup();
   for (const id of ["spin", "dash", "spin"] as const) {
     r.clear(r.stage);
+    r.rewards = [id];
     expect(r.choose(r.offerId, { id })).toBe(true);
-    r.depart(r.offerId);
   }
   r.clear(4);
-  expect(r.choices).toEqual(["dash", "spin", "wave"]);
+  r.rewards = ["dash", "spin", "wave"];
   expect(r.choose(r.offerId, { id: "wave" })).toBe(false);
   expect(r.choose(r.offerId, { id: "wave", slot: 1 })).toBe(true);
   expect(r.slots[1]?.level).toBe(1);
@@ -181,20 +181,21 @@ it("V11–14 清场去重、过期报价、购买、售罄与取消", () => {
   r.clear(1);
   r.clear(1);
   const offer = r.offerId;
-  expect(r.gold).toBe(30);
+  expect(r.gold).toBe(coins.clear);
   r.choose(offer, "gold");
   expect(r.choose(offer, "gold")).toBe(false);
-  expect(r.gold).toBe(130);
+  expect(r.gold).toBe(coins.clear + coins.reward);
+  r.openRestShop();
   r.stock = ["chip", "ticket", "attack", "small"];
   expect(r.buy(r.offerId, "chip")).toBe(false);
   expect(r.buy(r.offerId, "ticket")).toBe(false);
-  expect(r.gold).toBe(130);
+  expect(r.gold).toBe(coins.clear + coins.reward);
   expect(r.buy(r.offerId, "small")).toBe(true);
   expect(r.buy(r.offerId, "small")).toBe(false);
   expect(r.buy(r.offerId, "attack")).toBe(true);
   expect(r.stats.value.atk).toBe(27);
   expect(r.hp.state.current).toBe(90);
-  expect(r.gold).toBe(30);
+  expect(r.gold).toBe(coins.clear + coins.reward - goods.small[1] - goods.attack[1]);
 });
 it("V15–16 四次模拟结算，状态继承与新局隔离", () => {
   const { run: r } = setup();
@@ -203,10 +204,10 @@ it("V15–16 四次模拟结算，状态继承与新局隔离", () => {
     r.stats.set("temp", { atk: 2 }, {}, 5);
     expect(r.clear(i)).toBe(true);
     expect(r.choose(r.offerId, "atk")).toBe(true);
-    expect(r.depart(r.offerId)).toBe(i === 4 ? "boss" : "battle");
+    expect(r.phase).toBe(i === 4 ? "boss" : "battle");
   }
   expect(r.stats.value.atk).toBe(44);
-  expect(r.gold).toBe(120);
+  expect(r.gold).toBe(4 * coins.clear);
   expect(r.hp.state.current).toBe(80);
   expect(new RunState().gold).toBe(0);
 });
@@ -217,12 +218,11 @@ it.each(["battle", "boss"] as const)("休息站补给关店后返回 %s 阶段�
   run.stage = phase === "boss" ? 5 : 3;
   const stage = run.stage;
   run.hp.takeDamage({ amount: 28 });
-  run.gold = 130;
+  run.gold = goods.small[1] + 100;
   expect(run.openRestShop()).toBe(true);
   expect(run.openRestShop()).toBe(false);
   const openingOffer = run.offerId;
-  expect(run.canAttune).toBe(false);
-  expect(run.depart(openingOffer)).toBeUndefined();
+  expect(run.choose(openingOffer,"blade")).toBe(false);
   expect(run.buy(openingOffer, "small")).toBe(true);
   expect(run.hp.state).toEqual({ current: 92, max: 100 });
   expect(run.closeShop(openingOffer)).toBe(false);
@@ -261,6 +261,7 @@ it("V14 票券重开候选不变，确认时才消费", () => {
   const { run: r } = setup();
   r.clear(1);
   r.choose(r.offerId, "gold");
+  r.openRestShop();
   r.stock = ["ticket"];
   const old = r.offerId,
     options = [...r.choices];
@@ -268,7 +269,7 @@ it("V14 票券重开候选不变，确认时才消费", () => {
   expect(r.choices).toEqual(options);
   expect(r.buy(old, "ticket", { id: "wave" })).toBe(true);
   expect(r.slots[1]?.id).toBe("wave");
-  expect(r.gold).toBe(0);
+  expect(r.gold).toBe(coins.clear + coins.reward - goods.ticket[1]);
   expect(r.buy(old, "ticket", { id: "spin" })).toBe(false);
 });
 
@@ -277,28 +278,26 @@ it.each([true, false])("V18 两条构筑路线四次集成结算，高速剑术 
   function finish(choice: Parameters<RunState["choose"]>[1]) {
     expect(r.clear(r.stage)).toBe(true);
     // 固定本用例的候选内容，抽取边界另测。
-    if (typeof choice === "object") r.choices = [choice.id];
-    else if (choice !== "gold") r.attrs = [choice];
+    r.rewards = [typeof choice === "object" ? choice.id : choice];
     expect(r.choose(r.offerId, choice)).toBe(true);
   }
   finish({ id: melee ? "boost" : "dash" });
-  r.depart(r.offerId);
   finish(melee ? "haste" : "cdr");
-  r.depart(r.offerId);
   finish(melee ? { id: "boost" } : "gold");
   if (!melee) {
+    r.openRestShop();
     r.stock = ["chip"];
     expect(r.buy(r.offerId, "chip", { id: "dash" })).toBe(true);
+    r.closeShop(r.offerId);
   }
-  r.depart(r.offerId);
   finish(melee ? "atk" : { id: "wave" });
-  expect(r.depart(r.offerId)).toBe("boss");
+  expect(r.phase).toBe("boss");
   const c = new CombatController(undefined, r, new DamageResolver(() => 0.99));
   const target = dummy(),
     buttons = new ActionButtons();
   buttons.set("skill2", true);
   c.update(0, { aim, move: origin, buttons: buttons.sample(), pointerWorld: null }, origin, [target]);
-  expect(r.gold).toBe(melee ? 120 : 90);
+  expect(r.gold).toBe(melee ? 4 * coins.clear : 4 * coins.clear + coins.reward - goods.chip[1]);
   if (melee) {
     expect(r.stats.value.haste).toBeCloseTo(1.45);
     expect(r.stats.value.atk).toBe(29);
@@ -314,11 +313,12 @@ it("付费刷新只扣一次，固定修复剂保持售罄",()=>{
   run.hp.takeDamage({amount:40});
   run.clear(1);
   run.choose(run.offerId,"gold");
+  run.openRestShop();
   run.buy(run.offerId,"small");
   const offer=run.offerId;
   expect(run.refresh(offer)).toBe(true);
   expect(run.refresh(offer)).toBe(false);
-  expect(run.gold).toBe(80);
+  expect(run.gold).toBe(coins.clear + coins.reward - goods.small[1] - coins.refresh);
   expect(run.available("small")).toBe(false);
   expect(new Set(run.stock).size).toBe(run.stock.length);
 });
@@ -448,4 +448,214 @@ it("致命一击不再启动击退", () => {
   step(0.15);
   expect(target.health.current).toBe(0);
   expect(knockback).not.toHaveBeenCalled();
+});
+
+// A-86：收支、商品适用性与恢复边界。
+it.each([
+  [0, false, 0, false],
+  [10, true, 10, true],
+  [50, true, 20, true],
+] as const)("修复剂边界：缺失 %i，可购小修复 %s，实际恢复 %i，可购大修复 %s", (missing, smallOk, healed, largeOk) => {
+  const { run } = setup();
+  if (missing) run.hp.takeDamage({ amount: missing });
+  const before = run.hp.state.current;
+  run.gold = 1000;
+  run.openRestShop();
+  run.stock = ["small", "large", "chip", "ticket"];
+  expect(run.available("small")).toBe(smallOk);
+  expect(run.available("large")).toBe(largeOk);
+  expect(run.gold).toBe(1000);
+  if (!smallOk) {
+    expect(run.buy(run.offerId, "small")).toBe(false);
+    expect(run.hp.state.current).toBe(before);
+    expect(run.gold).toBe(1000);
+    return;
+  }
+  expect(run.buy(run.offerId, "small")).toBe(true);
+  expect(run.hp.state.current).toBe(before + healed);
+  expect(run.gold).toBe(1000 - goods.small[1]);
+});
+
+it("余额刚好可买、少 1 金币不可买，失败不扣款不消耗商品", () => {
+  const { run } = setup();
+  run.hp.takeDamage({ amount: 30 });
+  run.openRestShop();
+  for (const [item, price] of Object.entries(goods).map(([k, v]) => [k, v[1]] as const)) {
+    run.sold.clear();
+    run.stock = [item];
+    run.gold = price;
+    expect(run.available(item), item + " 刚好").toBe(true);
+    run.gold = price - 1;
+    expect(run.available(item), item + " 少1").toBe(false);
+    expect(run.buy(run.offerId, item), item + " 少1拒买").toBe(false);
+    expect(run.gold).toBe(price - 1);
+    expect(run.sold.has(item)).toBe(false);
+  }
+});
+
+it("满血禁止购买恢复，出血后小修复按缺失封顶且不复活", () => {
+  const { run } = setup();
+  run.gold = 1000;
+  run.openRestShop();
+  run.stock = ["small", "large", "chip", "ticket"];
+  expect(run.available("small")).toBe(false);
+  expect(run.available("large")).toBe(false);
+  expect(run.buy(run.offerId, "small")).toBe(false);
+  expect(run.buy(run.offerId, "large")).toBe(false);
+  run.hp.takeDamage({ amount: 5 });
+  expect(run.available("small")).toBe(true);
+  expect(run.available("large")).toBe(true);
+  expect(run.buy(run.offerId, "small")).toBe(true);
+  expect(run.hp.state.current).toBe(100); // 缺失 5，只恢复 5
+  expect(run.buy(run.offerId, "small")).toBe(false);
+  expect(run.available("large")).toBe(false); // 已满血，大修复不再可用
+  expect(run.buy(run.offerId, "large")).toBe(false);
+  const offer = run.offerId;
+  expect(run.refresh(offer)).toBe(true);
+  expect(run.available("small")).toBe(false); // 付费刷新不复活已售罄的小修复
+  expect(run.refresh(offer)).toBe(false);
+
+  // 大修复按缺失封顶：缺 30 恢复 30（而非 45）
+  const big = setup();
+  big.run.hp.takeDamage({ amount: 30 });
+  big.run.gold = 1000;
+  big.run.openRestShop();
+  big.run.stock = ["small", "large", "chip", "ticket"];
+  expect(big.run.buy(big.run.offerId, "large")).toBe(true);
+  expect(big.run.hp.state).toEqual({ current: 100, max: 100 });
+  expect(big.run.gold).toBe(1000 - goods.large[1]);
+});
+
+it("优先上架：有芯片给芯片、满级未突变给券；否则回退有效池", () => {
+  // 无满级未突变：优先芯片
+  const a = setup().run;
+  a.openRestShop();
+  expect(a.stock).toHaveLength(4);
+  expect(a.stock[0]).toBe("small");
+  expect(a.stock).toContain("chip");
+  expect(new Set(a.stock).size).toBe(4);
+  // 主技能满级未突变：优先券
+  const b = setup("wave").run;
+  for (const id of ["wave", "wave"] as const) {
+    b.clear(b.stage);
+    b.rewards = [id];
+    expect(b.choose(b.offerId, { id })).toBe(true);
+  }
+  b.openRestShop();
+  expect(b.stock[0]).toBe("small");
+  expect(b.stock).toContain("ticket");
+  expect(b.stock).not.toContain("chip"); // 已满级，芯片不再有效
+  expect(new Set(b.stock).size).toBe(4);
+  // 主技能已突变：不再优先券，退回芯片优先（此时无未满级装备→无芯片，随机有效池）
+  const c = setup("wave").run;
+  for (const id of ["wave", "wave"] as const) {
+    c.clear(c.stage);
+    c.rewards = [id];
+    expect(c.choose(c.offerId, { id })).toBe(true);
+  }
+  c.slots[0]!.mutation = "a";
+  c.openRestShop();
+  expect(c.stock[0]).toBe("small");
+  expect(c.stock).not.toContain("chip");
+  expect(new Set(c.stock).size).toBe(4);
+});
+
+it("A-86 两条路径对账：首店保底 40，净支出与余额吻合", () => {
+  // 路径一：首店花 40 买芯片，全程不选金币卡；到稳定区前的收入合计 = 3 次清场
+  const a = setup("wave").run;
+  a.hp.takeDamage({ amount: 30 });
+  let balance = a.gold;
+  const base = coins.clear;
+  // 第一图：清场得基础金币
+  expect(a.clear(1)).toBe(true);
+  balance += base;
+  a.rewards = ["atk"]; // 不选金币
+  expect(a.choose(a.offerId, "atk")).toBe(true);
+  expect(a.gold).toBe(balance);
+  expect(a.openRestShop()).toBe(true);
+  expect(a.gold).toBe(coins.clear);
+  expect(a.available("chip")).toBe(true);
+  expect(a.buy(a.offerId, "chip", { id: "wave" })).toBe(true);
+  balance -= goods.chip[1];
+  expect(a.gold).toBe(balance);
+  expect(a.slots[0]?.level).toBe(2);
+  expect(a.closeShop(a.offerId)).toBe(true);
+  // 第二、三图：清场基础金币
+  for (const stage of [2, 3] as const) {
+    expect(a.clear(stage)).toBe(true);
+    balance += base;
+    a.rewards = ["atk"];
+    expect(a.choose(a.offerId, "atk")).toBe(true);
+    expect(a.gold).toBe(balance);
+  }
+  // 稳定区（第三图之后）余额 = 3*40 - 40 = 80
+  expect(a.gold).toBe(coins.clear * 3 - goods.chip[1]);
+  expect(a.gold).toBe(80);
+  // 稳定区商店：可买券或芯片（若条件满足），余额不会凭空变化
+  expect(a.openRestShop()).toBe(true);
+  const snapshot = a.gold;
+  expect(a.gold).toBe(snapshot);
+  expect(a.closeShop(a.offerId)).toBe(true);
+  expect(a.gold).toBe(snapshot);
+
+  // 路径二：首店不消费，选金币卡；稳定区有 120 → 买芯片+券剩 20（前提：上架且技能符合条件）
+  const b = setup("wave").run;
+  let bal = b.gold;
+  expect(b.clear(1)).toBe(true);
+  bal += coins.clear;
+  b.rewards = ["gold"];
+  expect(b.choose(b.offerId, "gold")).toBe(true);
+  bal += coins.reward;
+  expect(b.gold).toBe(bal);
+  expect(b.openRestShop()).toBe(true);
+  expect(b.closeShop(b.offerId)).toBe(true);
+  for (const stage of [2, 3] as const) {
+    expect(b.clear(stage)).toBe(true);
+    bal += coins.clear;
+    b.rewards = ["atk"];
+    expect(b.choose(b.offerId, "atk")).toBe(true);
+    expect(b.gold).toBe(bal);
+  }
+  expect(b.openRestShop()).toBe(true);
+  expect(b.gold).toBe(coins.clear * 3 + coins.reward);
+  expect(b.gold).toBe(180);
+  expect(b.stock[0]).toBe("small");
+  expect(b.stock).toContain("chip");
+  // 若券/芯片同时上架（夹具固定库存以验证金额）
+  b.stock = ["small", "chip", "ticket", "attack"];
+  b.choices = ["wave", "spin"];
+  expect(b.available("chip")).toBe(true);
+  expect(b.available("ticket")).toBe(true);
+  expect(b.gold).toBeGreaterThanOrEqual(goods.chip[1] + goods.ticket[1]);
+  expect(b.buy(b.offerId, "chip", { id: "wave" })).toBe(true);
+  bal -= goods.chip[1];
+  expect(b.gold).toBe(bal);
+  expect(b.buy(b.offerId, "ticket", { id: "wave" })).toBe(true);
+  bal -= goods.ticket[1];
+  expect(b.gold).toBe(bal);
+  expect(b.gold).toBe(coins.clear * 3 + coins.reward - goods.chip[1] - goods.ticket[1]);
+  expect(b.gold).toBe(180 - 40 - 60);
+});
+
+it("跨图新库存：下一休息站生成新库存，旧店售罄与候选不泄漏", () => {
+  const { run } = setup("wave");
+  run.hp.takeDamage({ amount: 40 });
+  run.gold = 1000;
+  run.clear(1);
+  run.choose(run.offerId, "gold");
+  run.openRestShop();
+  const firstStock = [...run.stock];
+  const firstSold = new Set(run.sold);
+  expect(run.buy(run.offerId, "small")).toBe(true);
+  expect(firstSold.has("small")).toBe(false);
+  expect(run.sold.has("small")).toBe(true);
+  run.closeShop(run.offerId);
+  run.clear(2);
+  run.choose(run.offerId, "gold");
+  run.openRestShop();
+  expect(run.stock).not.toEqual(firstStock.length ? [] : firstStock); // 新店有商品
+  expect(run.stock).toHaveLength(4);
+  expect(run.stock[0]).toBe("small");
+  expect(run.sold.has("small")).toBe(false);
+  expect(run.available("small")).toBe(true);
 });

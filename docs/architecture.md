@@ -62,7 +62,7 @@
 
 ### 属性、技能与交易
 
-- [共鸣配置](../src/config/resonance.ts) 统一定义开局技能归属、阶位、联动条件与倍率。`RunState.attune` 校验当前奖励的报价，提交一次后更新版本，交易、换栏和刷新不再发放共鸣。常驻攻速采用独立来源覆盖，重开不会叠加。
+- [共鸣配置](../src/config/resonance.ts) 统一定义开局技能归属、阶位、联动条件与倍率。`RunState.choose` 校验当前奖励的报价，提交一次后更新版本，交易、换栏和刷新不再发放共鸣。常驻攻速采用独立来源覆盖，重开不会叠加。
 - [ResonanceEffects](../src/combat/ResonanceEffects.ts) 属于单次战斗，管理引星、回生计时和命中去重。普攻以攻击实例去重，`ExpeditionCombat` 注入敌人判别，排除庭院可破坏物。震波与回斩交给 `SkillZones` 处理，飞星复用月牙轨迹与地形判定。自然冷却、回路与回闪共用 `recharge`，保留双闪跨层回充的余量。
 - [BuildPanel](../src/ui/BuildPanel.ts) 的试招入口让当前场景休眠，将普通数据快照交给 [TrainingRun](../src/upgrades/TrainingRun.ts)。退出时唤醒原场景。训练调试与出勤共用 [BuildSheet](../src/ui/BuildSheet.ts)，仅训练实例允许改动。[TrainingMeter](../src/combat/TrainingMeter.ts) 按实际扣血统计，固定五秒滚动窗口含命中顿帧，暂停时停止计时。`TrainingRun.roll` 仅供训练伤害结算使用，支持实战随机、固定序列、仅必暴与全暴击。按 `R` 清空动作、缓存、临时效果、弹道和延迟判定，并重置固定序列，保留上轮总伤害和峰值。
 
@@ -73,7 +73,7 @@
 - [Skyline](../src/ui/Skyline.ts) 提供标牌、按键、暂停票面和漫画速度线。速度线使用场景更新的毫秒差，随图形销毁解绑，战斗补间暂停时仍能播完。交互子对象和父容器都固定在屏幕坐标。
 - [hudState](../src/ui/hudState.ts) 读取技能快照、动作状态和商店可购买状态。双技能按槽显示剩余秒数与回充进度。闪避条显示动作进度和可用状态，不另设计时器。共鸣区只读取路线和阶位，联动在战斗层结算，不显示联动结果。
 - [SkillZones](../src/skills/SkillZones.ts) 在战斗更新中处理定点伤害和易伤。反击与破盾在防御结算后排入下一次更新。落雷和脉冲按独立实例结算，残影斩使用同一实例的独立段。月爆只由原剑气直接命中触发。超载剑气只由普攻进入生效期触发。[ZoneEffects](../src/combat/ZoneEffects.ts) 读取落点和作用半径。训练营的判定图共用命中检测结果。
-- [RunState](../src/upgrades/RunState.ts) 管理属性、生命、技能、共鸣阶位、金币和报价。`Equipped.level` 为 1～3，`mutation` 为可选的 `a` 或 `b`。满级且未突变的装备 ID 进入本轮候选即代表突变卡，确认必须携带分支。升级芯片只允许选择未满级的装备。双闪的剩余次数与冷却随栏位一起移动，切图恢复两次。整备交易按局、轮次、阶段和版本校验，确认前不扣款。确认共鸣后，`BuildPanel` 使用更新后的 `offerId` 调用 `depart`，清空冷却和本轮候选，进入下一战或 Boss 阶段。只有休息站通过 `openRestShop` 打开商店。关店时 `closeShop` 保存当前阶段的库存、技能候选和售罄记录，恢复开店前的阶段，奖励进度不变。日曜广场以同场重战验证继承，第四轮返回菜单。训练营另建独立实例。
+- [RunState](../src/upgrades/RunState.ts) 管理属性、生命、技能、共鸣阶位、金币和报价。`Equipped.level` 为 1～3，`mutation` 为可选的 `a` 或 `b`。满级且未突变的装备 ID 进入本轮候选即代表突变卡，确认必须携带分支。升级芯片只允许选择未满级的装备。双闪的剩余次数与冷却随栏位一起移动，切图恢复两次。整备交易按局、轮次、阶段和版本校验，确认前不扣款。清场时清空冷却并缓存 `RunState.rewards`。确认卡片后一次性应用效果、清空候选并进入下一战或 Boss 阶段。只有休息站通过 `openRestShop` 打开商店。关店时 `closeShop` 保存当前阶段的库存、技能候选和售罄记录，恢复开店前的阶段，奖励进度不变。日曜广场以同场重战验证继承，第四轮返回菜单。训练营另建独立实例。
 - [BuildPanel](../src/ui/BuildPanel.ts) 处理开局、奖励、换装、属性和商店。[Shop](../src/ui/Shop.ts) 根据当轮库存绘制商品卡，回调通过当前面板与报价校验。整备时冻结战斗。只有同一控件上的按下与松开才会确认，避免清场长按触发奖励。
 
 ## 局内事件和生命周期
@@ -125,7 +125,7 @@
 | [skyGarden.ts](../src/config/skyGarden.ts) | 三张地图的地砖、障碍、入口、出口、波次以及战斗参数。距离用 px，速度用 px/s，动作计时用 ms |
 | [SkyGardenMap.ts](../src/levels/SkyGardenMap.ts) | 以同一份网格绘制平台和泳池、布置 Arcade 静态碰撞。障碍破坏时同步清除外观和碰撞，将该格恢复为地砖并使追击距离缓存失效 |
 | [GardenNavigation.ts](../src/levels/GardenNavigation.ts) | 按玩家所在格建立共享距离场。直接追击受阻时，检查距离更短的邻格及身体通行宽度。漫游和归位使用独立路线，绕过障碍并尽量跳过多余的拐点 |
-| [SkyGardenScene.ts](../src/scenes/SkyGardenScene.ts) | 组装地图、敌群、孢子和战斗控制器。保留最后一波死亡演出，再展示强化与共鸣选择或直接开放出口 |
+| [SkyGardenScene.ts](../src/scenes/SkyGardenScene.ts) | 组装地图、敌群、孢子和战斗控制器。保留最后一波死亡演出，再展示混合奖励卡或直接开放出口 |
 | [GardenAwareness.ts](../src/enemies/GardenAwareness.ts) | 以敌群为单位判断玩家距离和视线。发现玩家后用较大的追击维持距离和短暂宽限，脱离后结束追击 |
 | [GardenIdleMotion.ts](../src/enemies/GardenIdleMotion.ts) | 按怪种和个体随机选择停留、水平往返和短程漫游。选择可达位置，转身前后短暂停顿。被引出出生区域的异种在离战后走回出生点 |
 | [GardenMonster.ts](../src/enemies/GardenMonster.ts) | 待机、追击、蓄力、出招、后摇和死亡。浮游体弹撞、晶爪兽冲刺、鸣铃花扇射在蓄力开始时锁定路径。首段击退保留出招，硬直中止当前攻击，致死当帧撤去预警与碰撞 |
@@ -135,31 +135,33 @@
 | [GardenSporeVolleys.ts](../src/enemies/GardenSporeVolleys.ts) | 管理已射出的孢子。每轮最多结算一次，已射出的孢子在施放者死亡后仍可飞行，清场或结算时收回 |
 | [ExpeditionHud.ts](../src/ui/ExpeditionHud.ts) | 空中庭院和教学楼共用的区域、波次、目标提示及弹窗。短字幕沿用章节数据，按台词类型呈现姓名签及正文 |
 
-[ExpeditionRun](../src/upgrades/ExpeditionRun.ts) 扩展 `RunState`，记录本局起点。地图编号用于加载地形，`run.stage` 标识强化进度。庭院的东侧入口、失重观测露台和教学楼的断裂走廊、晶化实验区依次调用 `clear(1…4)`。花廊和教室直接开放出口。确认共鸣后立即调用 `depart(offerId)` 核销当前奖励，第四次强化后进入 `boss` 阶段，完成稳定区通讯即可前往天台。死亡、重开和返回菜单会终止旧出勤，重新出勤创建独立实例。
+[ExpeditionRun](../src/upgrades/ExpeditionRun.ts) 扩展 `RunState`，记录本局起点。共鸣卡由 `previewResonance` 统一预览与结算，正式出勤升两阶，封顶Ⅳ。地图编号用于加载地形，`run.stage` 标识强化进度。庭院的失重观测露台和教学楼的断裂走廊、晶化实验区依次调用 `clear(1…3)`。东侧入口、花廊和教室直接开放出口。确认卡片时由 `choose` 核销当前奖励，第三次强化后进入 `boss` 阶段，完成稳定区通讯即可前往天台。死亡、重开和返回菜单会终止旧出勤，重新出勤创建独立实例。
 
 [ExpeditionCombat](../src/combat/ExpeditionCombat.ts) 在每张地图创建共享战斗控制器、结算器和表现层。场景提供可见目标、地形阻挡和敌人识别。伤害通过 `DamageResolver` 与 `run.receiveDamage` 结算，生命值只写入 `run.hp`，护盾完全吸收时不会受伤硬直。`run.shieldRemaining` 按战斗时间倒计时，到期直接清空护盾。碎晶分支仅在时限内被攻击耗尽护盾且角色存活时追加伤害。按攻击和技能锁定方向，已脱离角色的月牙继续检测命中。顿帧期间不采样输入，暂停期间物理、补间和战斗时钟同时冻结。
 
 普攻与技能使用地图通行数据。障碍破坏后，寻路与技能阻挡都读取新地砖。异种与孢子将伤害量、来源 ID 和命中方向所需的世界坐标交给出勤伤害结算。首段推开异种后，已锁定的攻击方向继续保留，预警和剩余冲刺路径从新位置按地形截停。棱镜卫士举盾时，正面命中减伤并抵抗击退与硬直。场景退出时，异种物理体随场景释放，击退监听随之注销。
 
-`CombatView` 通过 `CombatFeedback` 同步角色和剑身，`BuildPanel` 负责初始技能、共鸣奖励和商店。
+`CombatView` 通过 `CombatFeedback` 同步角色和剑身，`BuildPanel` 负责初始技能、混合奖励卡和商店。
 
 镜头随角色平滑移动，输入层通过主镜头换算鼠标世界坐标，HUD 和弹窗固定在视口。暂停时冻结物理、战斗计时、镜头与补间，清空玩家输入。场景关闭时注销输入监听，Phaser 释放场景对象、补间及碰撞器。空中庭院的 `T` 从第一张地图重新出勤，训练营的 `T` 重开训练。两处均可用 `M` 返回主菜单。
 
 异种攻击按[空中庭院配置](../src/config/skyGarden.ts)推进，时间用毫秒，距离用世界像素，速度用世界像素/秒。弹撞和冲刺每次至多产生一次命中请求，孢子按整轮去重。命中请求统一由场景处理闪避无敌、受击保护和玩家扣血。同群间隔按蓄力和预计出手分别计算，浮游体与鸣铃花另有跨群的同类间隔。
 
-待机移动和追击都按 Arcade Physics 结算后的身体中心位移选取四向立绘。静止和微小位移保留最近朝向，斜向边界留出缓冲以减少来回切帧。异种起手时根据锁定向量选取朝向，出招与后摇沿用该方向。发生斜向攻击时，四向贴图使用较接近的方向，预警、位移和判定沿同一个完整锁定向量。每种异种各方向共用显示比例，独立注册锚点以对齐身体下沿。
+晶爪兽由 [ShardfangMotion](../src/enemies/ShardfangMotion.ts) 按实际移动距离推进四足步相，按朝向投影关节。蓄力时转向锁定向量，飞扑进度沿用截断后的路径长度和冲刺速度，落地后按后摇时间缓冲。每只晶爪兽单独持有动作贴图，在精灵销毁时释放。动作不改变碰撞体和伤害判定。
+
+其余异种待机移动和追击都按 Arcade Physics 结算后的身体中心位移选取四向立绘。静止和微小位移保留最近朝向，斜向边界留出缓冲以减少来回切帧。异种起手时根据锁定向量选取朝向，出招与后摇沿用该方向。发生斜向攻击时，四向贴图使用较接近的方向，预警、位移和判定沿同一个完整锁定向量。每种异种各方向共用显示比例，独立注册锚点以对齐身体下沿。
 
 空中庭院按需加载普通战斗曲。每张地图的第一波敌人出现时开始循环，波次间持续播放，区域清场或出勤失败时淡出。音乐随关卡暂停和恢复，并由 [AudioManager.ts](../src/core/AudioManager.ts) 在关卡关闭时释放。
 
 ## 悬浮教学楼
 
-[FloatingSchoolScene.ts](../src/scenes/FloatingSchoolScene.ts) 接收前一区域传入的 `ExpeditionRun`。菜单直达按入口设置强化起点并开放免费初选。教学楼入口和稳定区使用同一套 `BuildPanel` 与金币交易规则。教学楼入口关店后通过 `schoolArrival` 播放通讯，再进入断裂走廊。稳定区光点通过 `stableNode` 播放通讯，返回后直接显示天台入口。通讯前后均可在右下角休息站按 `F` 开店，关店后回到稳定区，天台入口状态不变。`StoryScene` 在通讯结束时交回同一份 `RunState` 和音乐。
+[FloatingSchoolScene.ts](../src/scenes/FloatingSchoolScene.ts) 接收前一区域传入的 `ExpeditionRun`。教学楼入口和稳定区使用同一套 `BuildPanel` 与金币交易规则。教学楼入口关店后通过 `schoolArrival` 播放通讯，再进入断裂走廊。稳定区光点通过 `stableNode` 播放通讯，返回后直接显示天台入口。通讯前后均可在右下角休息站按 `F` 开店，关店后回到稳定区，天台入口状态不变。`StoryScene` 在通讯结束时交回同一份 `RunState` 和音乐。
 
 [floatingSchool.ts](../src/config/floatingSchool.ts) 定义单屏图片、地面边界、静态障碍、交互点和异种编组。[FloatingSchoolMap.ts](../src/levels/FloatingSchoolMap.ts) 按设计画布像素配置 Arcade 边界与碰撞。[SchoolTerrain.ts](../src/levels/SchoolTerrain.ts) 从同一组碰撞矩形生成可绕行的拐点，供寻路、视线及攻程截停使用。
 
 [SchoolEncounter.ts](../src/enemies/SchoolEncounter.ts) 管理教学楼出生预警、存活计数和波次，复用庭院的敌群警戒、错峰与命中结算。两个大场景通过 [GardenBattlefield.ts](../src/levels/GardenBattlefield.ts) 向敌人提供寻路和攻击路径。棱镜卫士使用同一异种状态机，独立配置举盾减伤、锁向盾击和后摇。玩家攻击来源由出勤场景传入，沿用现有伤害请求。
 
-地图图像按进入的地图加载。教学楼通过 `CombatController` 和 `CombatView` 接入技能、属性和受击结算。交互由角色中心到交互点的距离触发。断裂走廊与晶化实验区确认共鸣后自动开放出口。失重教室清场后开放出口。实验区同时加载闭合底图和裂隙图层，入场只显示传送台。确认共鸣后，裂隙图层与单一 `goal` 锚点在 400 毫秒内同步淡入。靠近并按一次 `F`，画面淡出并沿 `next` 进入稳定区，同时传递本局状态和配乐。暂停、强化和商店冻结战斗时钟和 Arcade Physics，剧情期间角色效果计时保持暂停。场景关闭时注销键鼠监听，由 Phaser 释放场景碰撞器及特效。
+地图图像按进入的地图加载。教学楼通过 `CombatController` 和 `CombatView` 接入技能、属性和受击结算。交互由角色中心到交互点的距离触发。断裂走廊与晶化实验区确认奖励后自动开放出口。失重教室清场后开放出口。实验区同时加载闭合底图和裂隙图层，入场只显示传送台。确认奖励后，裂隙图层与单一 `goal` 锚点在 400 毫秒内同步淡入。靠近并按一次 `F`，画面淡出并沿 `next` 进入稳定区，同时传递本局状态和配乐。暂停、强化和商店冻结战斗时钟和 Arcade Physics，剧情期间角色效果计时保持暂停。场景关闭时注销键鼠监听，由 Phaser 释放场景碰撞器及特效。
 
 [SchoolMusic.ts](../src/core/SchoolMusic.ts) 管理一轮教学楼调查的音乐实例和相对增益。教学楼入口、三张战斗地图、稳定区和通讯在转场时交接同一个实例，保留播放位置。通讯提示期间的短暂降音按音效实际时长计算。音乐跟随教学楼暂停和继续，出勤失败后淡出，重开或返回主菜单时释放。增益以战斗音量为基准，并受背景音乐滑块控制。
 
@@ -171,5 +173,5 @@
 - [SkyRay](../src/enemies/SkyRay.ts) 管理招式、计时和受击。躯干采样点共用一个目标 ID，普攻与技能沿用 `DamageResolver` 去重。光柱期间撤下受击目标。震退调用 `CombatController.stagger(aim, true)` 打断动作，由场景沿地面半径推开玩家，不产生扣血事件。普通受击走 A 的精准反击、完美闪避与伤害结算。
 - [Rooftop](../src/levels/Rooftop.ts) 在圆形地面与俯视图之间换算坐标，内圈屏障、护栏、攻击预警与潮汐判定共用投影。[SkyRayView](../src/enemies/SkyRayView.ts) 按招式进度绘制动作，不参与结算。时间使用秒，距离使用设计像素，角度使用弧度。
 - [SkyRayMotion](../src/enemies/SkyRayMotion.ts) 在招式切换时保留上一姿态，按动作时间插值。原画和翼尖轨迹共用同一套关节位置。[SkyRayEffects](../src/enemies/SkyRayEffects.ts) 从招式参数读取扫击扇区、掠击半径和扇射方向。地面预警位于投影下方，空中刃光位于本体和玩家之间。暂停和顿帧期间沿用上次绘制结果。
-- 胜利时暂停物理和战斗更新，保留登顶时的重试快照。[RooftopDefeat](../src/scenes/RooftopDefeat.ts) 读取最后一帧的本体和动态纹理，按毫秒播放定格和消散，白场时将原始登顶快照传给 `StoryScene` 的 `rooftopEnding` 段落。
+- 战斗中、暂停时或失败后允许重试，胜利后只允许返回主菜单。胜利时暂停物理和战斗更新。[RooftopDefeat](../src/scenes/RooftopDefeat.ts) 读取最后一帧的本体和动态纹理，按毫秒播放定格和消散，白场时将原始登顶快照传给 `StoryScene` 的 `rooftopEnding` 段落。
 - [RooftopEpilogue](../src/scenes/RooftopEpilogue.ts) 负责近景、证件和章节题字。`StoryScene` 复用原有字幕、通讯和输入，跳过后拦截未结束的演出回调。退出时释放动态纹理、声音和按键监听。

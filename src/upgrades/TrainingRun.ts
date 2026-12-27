@@ -1,5 +1,5 @@
 import { attributes, type Attribute } from "../config/build";
-import { maxRank, paths, type Path } from "../config/resonance";
+import { expeditionRankGain, maxRank, paths, type Path } from "../config/resonance";
 import { RunState, type Equipped } from "./RunState";
 
 function copySlot(slot?: Equipped): Equipped | undefined {
@@ -15,7 +15,7 @@ export function loadout(run: RunState) {
   };
 }
 export type Trial = { origin: string; build: ReturnType<typeof loadout> };
-export const rankBudget = 5;
+export const rankBudget = 1 + 3 * expeditionRankGain;
 const rollModes = ["实战", "固定序列", "仅必暴", "全暴击"] as const;
 const seed = 42;
 

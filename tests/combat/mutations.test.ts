@@ -3,8 +3,9 @@ import { CombatController } from "../../src/combat/CombatController";
 import { DamageResolver, type Hit } from "../../src/combat/DamageResolver";
 import { Health } from "../../src/core/Health";
 import { ActionButtons } from "../../src/core/inputState";
-import { mutationChance, skillIds, skills, type Skill, type Level, type Mutation } from "../../src/config/build";
+import { coins, goods, mutationChance, skillIds, skills, type Skill, type Level, type Mutation } from "../../src/config/build";
 import { RunState } from "../../src/upgrades/RunState";
+import { ExpeditionRun } from "../../src/upgrades/ExpeditionRun";
 
 function setup(id: Skill, mutation?: Mutation, x = 100, level: Level = 3) {
   const run = new RunState(() => 0);
@@ -32,28 +33,33 @@ function setup(id: Skill, mutation?: Mutation, x = 100, level: Level = 3) {
 }
 
 it.each(skillIds)("%s 抽卡逐级升满，未选分支不消耗报价，换栏保留突变且不再重复抽到", id => {
-  const r = new RunState(() => 0);
+  const rolls: number[] = [];
+  const r = new RunState(() => rolls.shift() ?? 0);
+  const rollSkill = () => {
+    rolls.push(0.8, (skillIds.indexOf(id) + 0.5) / skillIds.length);
+    r.clear(r.stage);
+  };
   r.choices = [id];
   r.choose(r.offerId, { id });
   for (const level of [2, 3]) {
-    r.clear(r.stage);
+    rollSkill();
     expect(r.choose(r.offerId, { id, mutation: "a" })).toBe(false);
     expect(r.choose(r.offerId, { id })).toBe(true);
     expect(r.slots[0]).toMatchObject({ id, level });
     expect(r.slots[0]?.mutation).toBeUndefined();
-    r.depart(r.offerId);
   }
-  r.clear(r.stage);
+  rollSkill();
   const offer = r.offerId;
-  expect(r.choices).toContain(id);
+  expect(r.rewards).toContain(id);
   expect(r.choose(offer, { id })).toBe(false);
   expect(r.choose(offer, { id, mutation: "a" })).toBe(true);
   expect(r.choose(offer, { id, mutation: "b" })).toBe(false);
+  r.openRestShop();
   r.swap();
-  r.depart(r.offerId);
+  r.closeShop(r.offerId);
   expect(r.slots[1]).toMatchObject({ id, level: 3, mutation: "a" });
-  r.clear(r.stage);
-  expect(r.choices).not.toContain(id);
+  rollSkill();
+  expect(r.rewards).not.toContain(id);
 });
 
 it("满级卡按概率独立抽取，芯片不能突变，抽取券确认一次扣款，满级替换为二级", () => {
@@ -63,22 +69,28 @@ it("满级卡按概率独立抽取，芯片不能突变，抽取券确认一次�
   r.choose(r.offerId, { id: "wave" });
   r.slots[0]!.level = 3;
   r.slots[1] = { id: "dash", level: 2, total: 0, remaining: 0 };
-  r.clear(1);
+  r.openRestShop();
   expect(r.choices).not.toContain("wave");
+  r.closeShop(r.offerId);
+  roll = 0;
+  r.clear(1);
+  expect(r.rewards).not.toContain("wave");
   expect(r.choose(r.offerId, { id: "wave", mutation: "a" })).toBe(false);
   roll = mutationChance - 0.001;
   r.choose(r.offerId, "gold");
+  r.openRestShop();
   r.stock = ["chip", "ticket"];
   const old = r.offerId;
   expect(r.buy(old, "chip", { id: "wave", mutation: "b" })).toBe(false);
   expect(r.buy(old, "ticket", { id: "wave" })).toBe(false);
-  expect(r.gold).toBe(130);
+  expect(r.gold).toBe(coins.clear + coins.reward);
   expect(r.buy(old, "ticket", { id: "wave", mutation: "b" })).toBe(true);
   expect(r.buy(old, "ticket", { id: "wave", mutation: "a" })).toBe(false);
-  expect(r.gold).toBe(0);
-  r.depart(r.offerId);
+  expect(r.gold).toBe(coins.clear + coins.reward - goods.ticket[1]);
+  r.closeShop(r.offerId);
   r.clear(2);
-  const id = r.choices.find(k => k !== "dash")!;
+  const id = "spin";
+  r.rewards = [id];
   expect(r.choose(r.offerId, { id, slot: 0 })).toBe(true);
   expect(r.slots[0]).toEqual({ id, level: 2, total: 0, remaining: 0 });
 });
@@ -262,4 +274,138 @@ it.each([1, 2, 3] as const)("护盾等级 %i 持续等级加两秒，未破盾�
   expect(r.run.shieldRemaining).toBe(0);
   expect(r.run.shield).toBe(0);
   expect(r.hits.filter(h => h.kind === "skill")).toHaveLength(0);
+});
+
+it.each(skillIds)("%s 满级未突变按独立概率进券候选，等于阈值不入池", id => {
+  for (const [roll, included] of [[mutationChance, false], [mutationChance - 0.001, true]] as const) {
+    const rolls: number[] = [];
+    const r = new RunState(() => rolls.shift() ?? 0);
+    r.choices = [id];
+    expect(r.choose(r.offerId, { id })).toBe(true);
+    r.slots[0]!.level = 3;
+    rolls.push(roll, 0, 0, 0);
+    expect(r.openRestShop()).toBe(true);
+    expect(r.choices.includes(id)).toBe(included);
+    expect(r.choices).toHaveLength(3);
+    expect(new Set(r.choices).size).toBe(3);
+  }
+});
+
+it("双满级技能各自独立入池，已突变不再入池，未掷中时由未装备技能补齐", () => {
+  for (const [first, second, a, b] of [
+    [0, 0, true, true],
+    [0, mutationChance, true, false],
+    [mutationChance, 0, false, true],
+    [mutationChance, mutationChance, false, false],
+  ] as const) {
+    const rolls: number[] = [];
+    const r = new RunState(() => rolls.shift() ?? 0);
+    r.choices = ["wave"];
+    r.choose(r.offerId, { id: "wave" });
+    r.slots[0]!.level = 3;
+    r.slots[1] = { id: "dash", level: 3, total: 0, remaining: 0 };
+    rolls.push(first, second, 0, 0, 0);
+    r.openRestShop();
+    expect(r.choices.includes("wave")).toBe(a);
+    expect(r.choices.includes("dash")).toBe(b);
+    expect(r.choices).toHaveLength(3);
+    expect(new Set(r.choices).size).toBe(3);
+  }
+  const r = new RunState(() => 0);
+  r.choices = ["wave"];
+  r.choose(r.offerId, { id: "wave" });
+  Object.assign(r.slots[0]!, { level: 3, mutation: "a" });
+  r.slots[1] = { id: "dash", level: 3, mutation: "b", total: 0, remaining: 0 };
+  r.openRestShop();
+  expect(r.choices).not.toContain("wave");
+  expect(r.choices).not.toContain("dash");
+});
+
+it("芯片升满后买券可突变，取消、换栏、旧报价和关店重进不免费重抽", () => {
+  const r = new RunState(() => 0);
+  r.choices = ["wave"];
+  r.choose(r.offerId, { id: "wave" });
+  r.slots[0]!.level = 2;
+  r.clear(1);
+  r.rewards = ["gold"];
+  expect(r.choose(r.offerId, "gold")).toBe(true);
+  const saved = coins.clear + coins.reward - goods.chip[1];
+  expect(r.gold).toBe(coins.clear + coins.reward);
+  expect(r.openRestShop()).toBe(true);
+  r.stock = ["small", "chip", "ticket", "attack"];
+  expect(r.buy(r.offerId, "chip", { id: "wave" })).toBe(true);
+  expect(r.slots[0]).toMatchObject({ id: "wave", level: 3 });
+  expect(r.gold).toBe(saved);
+  const afterChip = r.offerId;
+  const options = [...r.choices];
+  expect(options).toContain("wave");
+  expect(r.buy(afterChip, "ticket", { id: "wave" })).toBe(false);
+  expect(r.buy(afterChip, "ticket", { id: "wave", mutation: "c" as never })).toBe(false);
+  expect(r.buy(afterChip, "ticket", { id: "spin", mutation: "a" })).toBe(false);
+  expect(r.gold).toBe(saved);
+  expect(r.choices).toEqual(options);
+  r.swap();
+  expect(r.choices).toEqual(options);
+  expect(r.buy(afterChip, "ticket", { id: "wave", mutation: "b" })).toBe(false);
+  expect(r.closeShop(r.offerId)).toBe(true);
+  expect(r.openRestShop()).toBe(true);
+  expect(r.choices).toEqual(options);
+  expect(r.stock).toEqual(["small", "chip", "ticket", "attack"]);
+  expect(r.sold.has("chip")).toBe(true);
+  const reopened = r.offerId;
+  expect(r.buy(reopened, "ticket", { id: "wave", mutation: "a" })).toBe(true);
+  expect(r.slots[1]).toMatchObject({ id: "wave", level: 3, mutation: "a" });
+  expect(r.gold).toBe(saved - goods.ticket[1]);
+  expect(r.buy(reopened, "ticket", { id: "wave", mutation: "b" })).toBe(false);
+  expect(r.gold).toBe(saved - goods.ticket[1]);
+});
+
+it("合法突变路径：两次芯片升满后券突变；未投入技能的路径不成型", () => {
+  const r = new ExpeditionRun("garden", () => 0);
+  r.choices = ["wave"];
+  expect(r.choose(r.offerId, { id: "wave" })).toBe(true);
+  expect(r.clear(1)).toBe(true);
+  r.rewards = ["atk"];
+  expect(r.choose(r.offerId, "atk")).toBe(true);
+  expect(r.gold).toBe(coins.clear);
+  expect(r.openRestShop()).toBe(true);
+  expect(r.stock[0]).toBe("small");
+  expect(r.stock[1]).toBe("chip");
+  expect(r.buy(r.offerId, "chip", { id: "wave" })).toBe(true);
+  expect(r.slots[0]).toMatchObject({ id: "wave", level: 2 });
+  expect(r.gold).toBe(0);
+  expect(r.closeShop(r.offerId)).toBe(true);
+  expect(r.clear(2)).toBe(true);
+  r.rewards = ["gold"];
+  expect(r.choose(r.offerId, "gold")).toBe(true);
+  expect(r.gold).toBe(coins.clear * 2 + coins.reward - goods.chip[1]);
+  expect(r.openRestShop()).toBe(true);
+  r.stock = ["small", "chip", "ticket", "attack"];
+  expect(r.buy(r.offerId, "chip", { id: "wave" })).toBe(true);
+  expect(r.slots[0]).toMatchObject({ id: "wave", level: 3 });
+  expect(r.gold).toBe(coins.clear * 2 + coins.reward - goods.chip[1] * 2);
+  expect(r.choices).toContain("wave");
+  expect(r.buy(r.offerId, "ticket", { id: "wave" })).toBe(false);
+  expect(r.buy(r.offerId, "ticket", { id: "wave", mutation: "b" })).toBe(true);
+  expect(r.slots[0]).toMatchObject({ id: "wave", level: 3, mutation: "b" });
+  expect(r.closeShop(r.offerId)).toBe(true);
+  expect(r.clear(3)).toBe(true);
+  r.rewards = ["atk"];
+  expect(r.choose(r.offerId, "atk")).toBe(true);
+  expect(r.phase).toBe("boss");
+  expect(r.gold).toBe(coins.clear * 3 + coins.reward - goods.chip[1] * 2 - goods.ticket[1]);
+  expect(r.slots[0]).toMatchObject({ id: "wave", level: 3, mutation: "b" });
+
+  const flat = new ExpeditionRun("garden", () => 0);
+  flat.choices = ["wave"];
+  expect(flat.choose(flat.offerId, { id: "wave" })).toBe(true);
+  for (const stage of [1, 2, 3]) {
+    expect(flat.clear(stage)).toBe(true);
+    flat.rewards = ["atk"];
+    expect(flat.choose(flat.offerId, "atk")).toBe(true);
+  }
+  expect(flat.phase).toBe("boss");
+  expect(flat.slots[0]).toEqual({ id: "wave", level: 1, remaining: 0, total: 0 });
+  expect(flat.slots[0]?.mutation).toBeUndefined();
+  expect(flat.gold).toBe(coins.clear * 3);
 });

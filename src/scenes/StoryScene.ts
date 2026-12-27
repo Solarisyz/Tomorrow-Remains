@@ -70,7 +70,7 @@ export class StoryScene extends Phaser.Scene {
       this.ending = new RooftopEpilogue(this, this.finishChapter);
       this.soundtrack.open(0.36);
       this.input.keyboard?.on("keydown-ESC", this.finishChapter)
-        .on("keydown-T", this.retry).on("keydown-M", this.menu);
+        .on("keydown-M", this.menu);
     }
     this.input.on("pointerup", this.confirmPointer, this);
     this.input.keyboard
@@ -81,7 +81,7 @@ export class StoryScene extends Phaser.Scene {
       this.input.keyboard?.off("keydown-ENTER", this.confirm, this).off("keydown-SPACE", this.confirm, this);
       if (this.ending) {
         this.input.keyboard?.off("keydown-ESC", this.finishChapter)
-          .off("keydown-T", this.retry).off("keydown-M", this.menu);
+          .off("keydown-M", this.menu);
         this.ending = undefined;
       }
       this.soundtrack.destroy();
@@ -127,10 +127,6 @@ export class StoryScene extends Phaser.Scene {
     this.dialogue.setText(this.glyphs.slice(0, count).join(""), count === this.glyphs.length);
   }
 
-  private readonly retry = (event?: KeyboardEvent) => {
-    if (!event?.repeat) this.scene.start(sceneKeys.rooftopBattle, { run: this.run, stableReturn: this.stableReturn });
-  };
-
   private readonly menu = (event?: KeyboardEvent) => {
     if (!event?.repeat) this.scene.start(sceneKeys.menu);
   };
@@ -140,7 +136,7 @@ export class StoryScene extends Phaser.Scene {
     this.glyphs = null;
     this.soundtrack.closeAir(850);
     const ending = this.ending;
-    ending.finish(this.retry, this.menu);
+    ending.finish(this.menu);
     this.dialogue.fadeOut(() => this.input.off("pointerup", this.confirmPointer, this));
   };
 

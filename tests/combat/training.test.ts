@@ -3,13 +3,17 @@ import { TrainingMeter } from "../../src/combat/TrainingMeter";
 import type { Hit } from "../../src/combat/DamageResolver";
 import { ExpeditionRun } from "../../src/upgrades/ExpeditionRun";
 import { TrainingRun, loadout } from "../../src/upgrades/TrainingRun";
+import { coins } from "../../src/config/build";
 
 it("出勤只复制技能、常驻修正和共鸣，试招不消耗商店报价，重置不叠加疾风", () => {
   const r = new ExpeditionRun("garden",() => 0);
   r.choose(r.offerId,{ id:"spin" });
   r.clear(1);
   r.choose(r.offerId,"gold");
-  r.attune(r.offerId,"blade");
+  r.clear(2);
+  r.rewards = ["blade"];
+  r.choose(r.offerId,"blade");
+  r.openRestShop();
   r.stats.set("boost",{ haste:0.3 },{},5);
   r.hp.takeDamage({ amount:12 });
   Object.assign(r.slots[0]!,{ level:3, mutation:"b", remaining:2, total:6 });
@@ -23,6 +27,8 @@ it("出勤只复制技能、常驻修正和共鸣，试招不消耗商店报价�
   expect(t.hp.state).toEqual({ current:120,max:120 });
   expect(t.gold).toBe(0);
   t.adjust("hp",1); t.adjust("blade",-1);
+  expect(t.stats.value.haste).toBeCloseTo(1.18);
+  t.adjust("blade",-1);
   t.slots[0]!.mutation = "a";
   expect(t.hp.state.max).toBe(145);
   expect(t.stats.value.haste).toBe(1);
@@ -30,12 +36,12 @@ it("出勤只复制技能、常驻修正和共鸣，试招不消耗商店报价�
   expect(r.slots[0]).toMatchObject({ mutation:"b",remaining:2 });
   expect(r.stats.value.haste).toBeCloseTo(1.48);
   expect(r.offerId).toBe(token);
-  expect(r.gold).toBe(130);
+  expect(r.gold).toBe(coins.clear * 2 + coins.reward);
   t.restore(); t.restore();
   expect(t.stats.value.haste).toBeCloseTo(1.18);
   expect(t.slots[0]?.mutation).toBe("b");
   expect(t.hp.state.max).toBe(120);
-  expect(r.depart(token)).toBe("battle");
+  expect(r.closeShop(token)).toBe(true);
 });
 
 it("训练加点遵循实战上限，可撤下共鸣重新组合，满档后点击不超限", () => {
@@ -45,12 +51,12 @@ it("训练加点遵循实战上限，可撤下共鸣重新组合，满档后点�
     t.adjust("cdr",1);
     t.adjust("atk",1);
   }
-  t.adjust("shade",1); t.adjust("star",1);
-  expect(t.ranks).toEqual({ blade:4, star:0, shade:1 });
+  t.adjust("shade",1); t.adjust("shade",1); t.adjust("shade",1); t.adjust("star",1);
+  expect(t.ranks).toEqual({ blade:4, star:0, shade:3 });
   expect(t.stats.value.cdr).toBe(0.4);
   expect(t.stats.value.atk).toBe(64);
   t.adjust("blade",-1); t.adjust("star",1);
-  expect(t.ranks).toEqual({ blade:3, star:1, shade:1 });
+  expect(t.ranks).toEqual({ blade:3, star:1, shade:3 });
   t.restore();
   expect(t.spent).toBe(0);
   expect(t.stats.value.atk).toBe(24);
@@ -105,4 +111,21 @@ it("整备与训练复用技能实战冷却，属性上限和不同等级均生�
   expect(t.cooldown("dash",2)).toBeCloseTo(3.6);
   for (let i = 0; i < 8; i++) t.adjust("cdr",1);
   expect(t.cooldown("dash",3)).toBeCloseTo(2.1);
+});
+
+it("七阶出勤完整携入试招，撤点和还原不影响登顶状态", () => {
+  const r = new ExpeditionRun("garden", () => 0.99);
+  r.choose(r.offerId,{ id:r.choices[0] });
+  for (const path of ["blade","star","shade"] as const) {
+    expect(r.clear(r.stage)).toBe(true);
+    expect(r.choose(r.offerId,path)).toBe(true);
+  }
+  expect(r.previewResonance("star")).toEqual({current:2,target:4});
+  const t = new TrainingRun(loadout(r));
+  expect(t.spent).toBe(7);
+  t.adjust("star",-1);
+  expect(t.spent).toBe(6);
+  t.restore();
+  expect(t.ranks).toEqual({blade:3,star:2,shade:2});
+  expect(t.ranks).toEqual(r.startBossAttempt().ranks);
 });
