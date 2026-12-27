@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { cueVolumes, type CombatCue } from "../combat/CombatCues";
 import dodgeUrl from "../assets/characters/e/dodge.png";
 import hurtUrl from "../assets/characters/e/hurt.png";
 import dashUrl from "../assets/characters/e/dash.png";
@@ -126,7 +127,10 @@ export const gardenMonsterArt = {
 } as const satisfies Record<GardenMonsterKind, GardenMonsterArt>;
 
 export const sounds = { woodHit: "wood-hit", skyGardenCombat: "sky-garden-combat" } as const;
-export type SoundKey = typeof sounds[keyof typeof sounds];
+const combatClips = import.meta.glob<string>("../assets/audio/combat/*.wav", {
+  eager: true, query: "?url", import: "default",
+});
+export type SoundKey = typeof sounds[keyof typeof sounds] | `combat-${Exclude<CombatCue, "woodHit">}`;
 
 export const storyTextures = {
   backgrounds: { opening: "story-opening", city: "story-city", clubroom: "story-clubroom" },
@@ -181,6 +185,12 @@ export function preloadAssets(loader: Phaser.Loader.LoaderPlugin): void {
   loader.image(textures.sword, swordUrl);
   loader.image(textures.dummy, dummyUrl);
   loader.audio(sounds.woodHit, hitUrl);
+  for (const key of Object.keys(cueVolumes)) {
+    if (key === "woodHit") continue;
+    const url = combatClips[`../assets/audio/combat/${key}.wav`];
+    if (!url) throw Error(`缺少战斗音效 ${key}`);
+    loader.audio(`combat-${key}`, url);
+  }
   loader.image(storyTextures.backgrounds.opening, openingUrl);
   loader.image(storyTextures.backgrounds.city, cityAcademyUrl);
   loader.image(storyTextures.backgrounds.clubroom, clubroomUrl);

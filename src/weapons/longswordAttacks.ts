@@ -2,11 +2,11 @@ import { combatConfig } from "../config/combat";
 import type { AttackData } from "../combat/CombatTypes";
 
 const thrustBox = combatConfig.longswordBox;
-// 近边与突刺一致，远边落在突刺矩形的中心线上。
+// 上挑和下劈沿用突刺近边，长度变化只移动远边。
+const near = thrustBox.centerOffset - thrustBox.length / 2;
 const closeBox = {
-  length: thrustBox.length / 2,
-  width: thrustBox.width,
-  centerOffset: thrustBox.centerOffset - thrustBox.length / 4,
+  ...combatConfig.followUpBox,
+  centerOffset: near + combatConfig.followUpBox.length / 2,
 };
 
 export const longswordAttacks: readonly AttackData[] = [
@@ -30,6 +30,14 @@ export const longswordAttacks: readonly AttackData[] = [
   },
 ];
 
+// 闪避接剑占据第一段，沿用突刺范围，之后仍接上挑和下劈。
+export const flashThrust: AttackData = {
+  id: "flash_thrust", displayName: "闪袭",
+  totalDuration: 0.36, activeStart: 0.065, activeEnd: 0.19,
+  combo: [0.21, 0.36], cancel: [0.19, 0.36],
+  damageMultiplier: 1.35, hitbox: thrustBox,
+};
+
 export function validateAttacks(attacks: readonly AttackData[]): void {
   if (!attacks.length) throw new Error("未配置武器动作");
   attacks.forEach((a, index) => {
@@ -51,3 +59,4 @@ export function validateAttacks(attacks: readonly AttackData[]): void {
 }
 
 validateAttacks(longswordAttacks);
+validateAttacks([flashThrust, ...longswordAttacks.slice(1)]);

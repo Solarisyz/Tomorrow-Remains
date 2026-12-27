@@ -22,6 +22,12 @@ export class SchoolTerrain implements GardenBattlefield {
       other !== index && this.canTravel(from, to) ? [other] : []));
   }
 
+  blocked({ x, y }: Point): boolean {
+    const [left, top, right, bottom] = this.bounds;
+    return x < left || x > right || y < top || y > bottom
+      || this.walls.some(([x1, y1, x2, y2]) => x >= x1 && x <= x2 && y >= y1 && y <= y2);
+  }
+
   canStand({ x, y }: Point, margin = clearance): boolean {
     const [left, top, right, bottom] = this.bounds;
     return x >= left + margin && x <= right - margin && y >= top + margin && y <= bottom - margin

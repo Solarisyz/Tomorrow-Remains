@@ -33,6 +33,8 @@ export interface DamageRequest {
 }
 
 export interface DamageResult {
+  /** 棱镜卫士本次实际举盾减伤，与数值护盾吸收分开。 */
+  readonly guarded?: boolean;
   readonly applied: number;
   readonly defeated: boolean;
   readonly health: HealthState;

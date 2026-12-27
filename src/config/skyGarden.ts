@@ -4,7 +4,7 @@ export const gardenGrid = { x: 118, y: 106, tileWidth: 58, tileHeight: 56 };
 export const gardenCameraLagMs = 140;
 export const gardenAwareness = { noticeRange: 190, retainRange: 320, abandonMs: 1750 };
 // 入场跑动的目标格、屏幕外起点偏移（像素）和时长（毫秒）。
-export const gardenArrival = { stop: [7, 6], offscreenOffset: 115, runMs: 1450, skill: "wave" } as const;
+export const gardenArrival = { stop: [7, 6], offscreenOffset: 115, runMs: 1450 } as const;
 
 export const gardenObstacles = {
   P: { hp: 48, color: 0x8eb171, frame: "flowers", width: 53, height: 54 },

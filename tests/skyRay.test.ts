@@ -7,6 +7,7 @@ import { SkyRay } from "../src/enemies/SkyRay";
 import { along, constrain, distance, floorPoint, polar, rotation, safeInWave, spacing } from "../src/levels/Rooftop";
 import { initial } from "../src/player/PlayerStats";
 import { RunState } from "../src/upgrades/RunState";
+import { ExpeditionRun } from "../src/upgrades/ExpeditionRun";
 
 const { wing, rush, fan, turn, pillar, tide } = cfg;
 const thresholdHit = {amount: cfg.hp * (1-cfg.threshold)};
@@ -365,11 +366,14 @@ describe("归心、落光和潮汐", () => {
   });
 
   it("重试独立保留登顶时的血量、技能与临时状态", () => {
-    const checkpoint = RunState.atSchoolEntry("stable");
+    const checkpoint = new ExpeditionRun("stable", () => 0);
+    expect(checkpoint.choose(checkpoint.offerId, { id: checkpoint.choices[0] })).toBe(true);
+    checkpoint.slots[1] = { id: "dash", level: 3, mutation: "a", charges: 1, remaining: 7, total: 8 };
     checkpoint.hp.takeDamage({amount:13});
     checkpoint.stats.set("boost",{normal:0.25},{},3);
     checkpoint.slots[1]!.remaining = 7;
     checkpoint.shield = 11;
+    checkpoint.shieldRemaining = 2;
     const trial = checkpoint.startBossAttempt();
     trial.hp.takeDamage({amount:500});
     trial.stats.advance(4);
@@ -377,6 +381,9 @@ describe("归心、落光和潮汐", () => {
     trial.shield = 0;
     const again = checkpoint.startBossAttempt();
     expect(again.hp.state).toEqual(checkpoint.hp.state);
-    expect([again.stats.remaining("boost"),again.slots[1]?.remaining,again.shield]).toEqual([3,7,11]);
+    expect(again.ranks).toEqual(checkpoint.ranks);
+    expect(Object.values(again.ranks).reduce((sum, rank) => sum + rank, 0)).toBe(1);
+    expect(again.slots[1]).toEqual({ id: "dash", level: 3, mutation: "a", charges: 1, remaining: 7, total: 8 });
+    expect([again.stats.remaining("boost"), again.shield, again.shieldRemaining]).toEqual([3, 11, 2]);
   });
 });

@@ -1,12 +1,13 @@
 import type Phaser from "phaser";
-import { attributes, coins, goods, skills, type Attribute, type Good, type Skill } from "../config/build";
-import { initial } from "../player/PlayerStats";
+import { attributes, coins, goods, skills, skillIntro, skillDescription, skillName, type Level, type Mutation, type Attribute, type Good, type Skill } from "../config/build";
+import { affinity, linked, links, linkIds, maxRank, paths, rankSymbols, rankText, resonance } from "../config/resonance";
+import { drawDeck, type ChoiceCard } from "./ChoiceDeck";
+import { buildSheet, value } from "./BuildSheet";
+import { loadout } from "../upgrades/TrainingRun";
+import { sceneKeys } from "../scenes/sceneKeys";
 import type { RunState } from "../upgrades/RunState";
 
-type Option = [string, (() => void)?];
-type BuildContext = { kind: "garden"; name: string; last: boolean } | { kind: "rest"; title: string; afterClose: string };
-const value = (k: Attribute, n: number) =>
-  ["haste", "crit", "critical", "cdr"].includes(k) ? Math.round(n * 100) + "%" : String(Math.round(n));
+type Option = [string, (() => void)?, "accent"?];
 
 export class BuildPanel {
   private box?: Phaser.GameObjects.Container;
@@ -15,7 +16,7 @@ export class BuildPanel {
     private scene: Phaser.Scene,
     private run: RunState,
     private proceed: () => void,
-    private readonly context?: BuildContext,
+    private readonly area?: { name: string; exitLabel: string; restHint?: string },
   ) {}
   hide() {
     this.box?.destroy();
@@ -39,21 +40,24 @@ export class BuildPanel {
         .setOrigin(0.5);
     box.add(text(-h / 2 + 36, title, 26, "#9affee"));
     box.add(text(-h / 2 + 87, subtitle, 15, "#bad9ea"));
-    items.forEach(([name, fn], i) => {
+    items.forEach(([name, fn, style], i) => {
       const y = -h / 2 + 144 + i * 57;
-      const rect = scene.add.rectangle(0, y, 710, 47, fn ? 0x204765 : 0x192f42);
+      const special = style === "accent";
+      const fill = special ? 0x1c505b : fn ? 0x204765 : 0x192f42;
+      const rect = scene.add.rectangle(0, y, 710, 47, fill);
+      if (special) rect.setStrokeStyle(1.5, 0x77e2cf);
       let armed = false;
       if (fn)
         rect
           .setScrollFactor(0)
           .setInteractive({ useHandCursor: true })
-          .on("pointerdown", () => {
-            armed = true;
+          .on("pointerdown", (p: Phaser.Input.Pointer) => {
+            armed = p.button === 0;
           })
-          .on("pointerover", () => rect.setFillStyle(0x146978))
+          .on("pointerover", () => rect.setFillStyle(special ? 0x247678 : 0x146978))
           .on("pointerout", () => {
             armed = false;
-            rect.setFillStyle(0x204765);
+            rect.setFillStyle(fill);
           })
           .on("pointerup", () => {
             if (!armed) return;
@@ -62,7 +66,7 @@ export class BuildPanel {
             this.last = scene.time.now;
             fn();
           });
-      const caption = text(y, name, 17, fn ? "#f2ffff" : "#b3cadb");
+      const caption = text(y, name, 17, special ? "#b6fff3" : fn ? "#f2ffff" : "#b3cadb");
       if (caption.width > 686) caption.setScale(686 / caption.width);
       box.add([rect, caption]);
     });
@@ -77,111 +81,146 @@ export class BuildPanel {
       "    金币 " +
       r.gold +
       "     " +
-      r.slots.map((s, i) => (i ? "E  " : "Q  ") + (s ? skills[s.id].name + " Lv." + s.level : "空")).join("      ")
+      r.slots.map((s, i) => (i ? "E  " : "Q  ") + (s ? skillName(s) + " Lv." + s.level : "空")).join("      ")
     );
   }
-  private describe(id: Skill, level: number) {
-    const s = skills[id];
-    return (
-      s.name +
-      " Lv." +
-      level +
-      "   " +
-      s.description[level - 1] +
-      "    冷却 " +
-      (s.cd[level - 1] * (1 - this.run.stats.value.cdr)).toFixed(1) +
-      "s"
-    );
+  private describe(id: Skill, level: Level, mutation?: Mutation) {
+    const cd = this.run.cooldown(id, level);
+    return skillName({ id, mutation }) + " Lv." + level + "   " + skillDescription(id, level)
+      + "    冷却 " + cd.toFixed(1) + "s";
   }
+  private deck(title: string, subtitle: string, cards: ChoiceCard[], back?: () => void) {
+    this.hide();
+    const box = this.box = this.scene.add.container(640,360).setDepth(45).setScrollFactor(0);
+    drawDeck(this.scene, box, title, subtitle, this.summary(), cards, fn => {
+      if (box !== this.box || this.scene.time.now - this.last < 240) return;
+      this.last = this.scene.time.now;
+      fn();
+    }, back);
+  }
+
   select(item?: "chip" | "ticket") {
-    const r = this.run,
-      token = r.offerId;
-    const back = () => (item ? this.shop() : this.reward());
-    const cards: Option[] = [];
+    const r = this.run, token = r.offerId;
+    const opening = r.phase === "opening";
+    const back = () => item ? this.shop() : this.reward();
+    const cards: ChoiceCard[] = [];
     for (const id of r.choices) {
-      const upgrade = r.slots.some((s) => s?.id === id);
-      if (item === "chip" && !upgrade) continue;
-      const label = upgrade ? this.describe(id, 1) + "  →  " + this.describe(id, 2) : this.describe(id, 1);
-      const commit = (slot?: number) => {
-        if (item ? r.buy(token, item, { id, slot }) : r.choose(token, { id, slot })) {
-          if (r.phase === "battle") {
+      const old = r.slots.find(s => s?.id === id);
+      if (item === "chip" && (!old || old.level === 3)) continue;
+      const commit = (slot?: number, mutation?: Mutation) => {
+        const choice = { id, slot, mutation };
+        if (item ? r.buy(token, item, choice) : r.choose(token, choice)) {
+          if (opening) {
             this.hide();
             this.proceed();
           } else this.shop();
         }
       };
-      cards.push([
-        (upgrade ? "升级   " : "获得   ") + label,
-        () => {
-          if (!upgrade && r.slots.every(Boolean)) {
-            const replace: Option[] = r.slots.map((s, i) => [
-              "替换 " + (i ? "E" : "Q") + "   " + this.describe(s!.id, s!.level),
-              () => {
-                this.show("确认替换 " + (i ? "E" : "Q"), this.describe(s!.id, s!.level) + "\n换为 " + label, [
-                  ["确认替换", () => commit(i)],
-                  ["返回", () => this.select(item)],
-                ]);
-              },
-            ]);
-            this.show("选择替换栏位", label, [...replace, ["返回", () => this.select(item)]]);
-          } else commit();
-        },
-      ]);
+      const cancel: Option = ["返回", () => this.select(item)];
+      const spec = skills[id], path = affinity[id], route = resonance[path];
+      const cd = (lv: Level) => r.cooldown(id, lv).toFixed(1) + "s";
+      const common = { icon: id, tone: path, name: spec.name };
+      if (old?.level === 3) {
+        cards.push({ ...common, tone: "mutation", label: "突变卡  /  Lv.3",
+          body: spec.a[0] + "   或   " + spec.b[0], note: "分支二选一，替换前无法更改",
+          action: "查看分支", select: () => this.deck("技能突变 · " + spec.name,
+            "选择一个分支，替换技能前无法更改" + (item ? "    ·    确认后扣除 " + goods[item][1] + " 金币" : ""),
+            (["a","b"] as const).map(key => ({
+              ...common, tone: "mutation", name: spec[key][0], label: "分支 " + key.toUpperCase(),
+              body: spec[key][1], note: spec.name + "  Lv.3    冷却 " + cd(3),
+              action: "确认突变", select: () => commit(undefined,key),
+            })), () => this.select(item)) });
+      } else if (old) {
+        const next = old.level === 1 ? 2 : 3;
+        cards.push({ ...common, label: "升级    Lv." + old.level + " → Lv." + next,
+          body: skillDescription(id,old.level) + "\n↓\n" + skillDescription(id,next),
+          note: "冷却  " + cd(old.level) + (cd(old.level) === cd(next) ? "  不变" : "  →  " + cd(next)), action: "升至 Lv." + next, select: () => commit() });
+      } else {
+        const full = r.slots.every(Boolean);
+        const gift = opening && r.openingGift;
+        cards.push({ ...common, label: spec.tags.join("  /  ") + "    ·    Lv.1",
+          body: skillIntro[id] + "\n" + skillDescription(id,1) + "\n冷却 " + cd(1),
+          note: gift ? route.tiers[0][1] : full ? "替换满级技能可从 Lv.2 开始" : "装备至 " + (r.slots[0] ? "E" : "Q") + " 槽",
+          action: gift ? "获得技能 + " + route.name + "Ⅰ" : full ? "选择替换栏位" : "获得技能",
+          select: () => {
+            if (!full) return commit();
+            const replace: Option[] = r.slots.map((s, i) => {
+              const key = i ? "E" : "Q";
+              const from = this.describe(s!.id, s!.level, s!.mutation);
+              const to = this.describe(id, s!.level === 3 ? 2 : 1);
+              return ["替换 " + key + "   " + from, () =>
+                this.show("确认替换 " + key, from + "\n换为 " + to, [
+                  ["确认替换", () => commit(i)], cancel,
+                ])];
+            });
+            this.show("选择替换栏位", this.describe(id,1) + "\n替换满级技能时，新技能从 Lv.2 开始", [...replace, cancel]);
+          } });
+      }
     }
-    if (r.phase !== "opening") cards.push(["返回", back]);
-    this.show(
-      r.phase === "opening" ? "选择初始技能 · 免费" : item ? "确认购买 · " + goods[item][1] + " 金币" : "选择技能",
-      this.summary(),
-      cards,
-    );
+    this.deck(opening ? "选择初始技能" : item ? "确认购买 · " + goods[item][1] + " 金币" : "选择技能",
+      opening ? "免费携带一项技能和对应的共鸣出勤，换技能后共鸣保留" : "选择一张卡片，返回不会刷新候选",
+      cards, opening ? undefined : back);
   }
+
   reward() {
-    const r = this.run,
-      token = r.offerId;
-    const attrs: Option[] = r.attrs.map((k) => {
-      const [name, n] = attributes[k];
-      return [
-        name +
-          "   " +
-          value(k, r.stats.value[k]) +
-          " → " +
-          value(k, r.stats.preview({ [k]: n })[k]) +
-          (k === "hp" ? "   恢复 25" : ""),
-        () => {
-          if (r.choose(token, k)) this.shop();
-        },
-      ];
+    const r = this.run, token = r.offerId;
+    const attrs: ChoiceCard[] = r.attrs.map(k => {
+      const [name,n] = attributes[k];
+      const before = r.stats.value[k], after = r.stats.preview({ [k]: n })[k];
+      return { icon: "attribute", tone: "attribute", name, label: "常驻强化",
+        body: value(k,before) + "  →  " + value(k,after),
+        note: k === "hp" ? "立即恢复 " + n + " 点生命" : "本次出勤持续生效",
+        action: "提升" + name, select: () => { if (r.choose(token,k)) this.shop(); } };
     });
-    this.show(
-      (this.context?.kind === "garden" ? "发现共鸣残响 · " + this.context.name : "日曜广场已清理") + "  ·  基础金币 +" + coins.clear,
-      this.summary() + "\n选择一类奖励，进入子页后可以返回",
-      [
-        ["技能     " + r.choices.map((id) => skills[id].name).join(" / "), () => this.select()],
-        [
-          "属性     " + r.attrs.map((k) => attributes[k][0]).join(" / "),
-          () => this.show("选择属性", this.summary(), [...attrs, ["返回", () => this.reward()]]),
-        ],
-        [
-          "领取金币     +" + coins.reward,
-          () => {
-            if (r.choose(token, "gold")) this.shop();
-          },
-        ],
-      ],
-    );
-  }
-  stats(back: () => void) {
-    const r = this.run;
-    const fixed = r.stats.permanent();
-    const rows = (Object.keys(attributes) as Attribute[]).map((k) =>
-      [attributes[k][0], value(k, initial[k]), value(k, fixed[k]), value(k, r.stats.value[k])].join("       "),
-    );
-    this.show("角色属性", "基础 → 常驻强化后 → 当前值\n" + this.summary(), [
-      ...rows.map<Option>((s) => [s]),
-      ["返回", back],
+    const offers = r.choices.map(id => {
+      const slot = r.slots.find(s => s?.id === id);
+      return skills[id].name + (slot?.level === 3 ? " · 突变" : slot ? " · 升级" : "");
+    });
+    this.deck("第 " + r.stage + " 阶段强化", (this.area?.name ?? "日曜广场") +
+      "  ·  基础金币 +" + coins.clear + "    /    三选一后额外获得一次共鸣", [
+      { icon: "wave", tone: "star", label: "技能卡", name: "技能构筑", body: offers.join("\n"),
+        note: "获得、升级或突变一项技能", action: "查看技能", select: () => this.select() },
+      { icon: "attribute", tone: "attribute", label: "属性卡", name: "基础强化",
+        body: r.attrs.map(k => attributes[k][0] + "  +" + value(k, r.stats.preview({ [k]: attributes[k][1] })[k] - r.stats.value[k])).join("\n"),
+        note: "选择一项属性永久提升至本局结束", action: "查看属性",
+        select: () => this.deck("选择属性", "数值已计入上限", attrs, () => this.reward()) },
+      { icon: "gold", tone: "gold", label: "补给金", name: "+" + coins.reward + " 金币",
+        body: r.gold + "  →  " + (r.gold + coins.reward) + " 金币", note: "保留至下个商店，或立即购买补给",
+        action: "领取金币", select: () => { if (r.choose(token,"gold")) this.shop(); } },
     ]);
   }
+
+  private attune() {
+    const r = this.run, token = r.offerId;
+    this.deck("选择共鸣", "当前  " + (rankText(r.ranks) || "未激活") + "    /    两条路线达到 Ⅱ + Ⅰ 时自动联动",
+      paths.map(path => {
+        const spec = resonance[path], now = r.ranks[path];
+        const rank = Math.min(now+1,maxRank);
+        const [name,body] = spec.tiers[rank-1];
+        const next = { ...r.ranks, [path]: rank };
+        const extra = linkIds.filter(key => !linked(r.ranks,key) && linked(next,key));
+        const note = extra.map(key => links[key].name + " · " + links[key].text).join("\n");
+        return { icon: path, tone: path, rank, name, body, label: spec.name + " " + rankSymbols[rank] + "    /    " + spec.hint,
+          note: note || (rank < maxRank ? "下一阶  ·  " + spec.tiers[rank][0] : "终阶共鸣"),
+          action: now === maxRank ? "已满阶" : extra.length ? "激活联动 · " + extra.map(k => links[k].name).join(" + ") : "激活" + name,
+          select: now === maxRank ? undefined : () => { if (r.attune(token,path)) this.shop(); } };
+      }));
+  }
+
+  stats(back: () => void) {
+    this.hide();
+    this.box = buildSheet(this.scene,this.run,back);
+  }
+
+  private trial() {
+    const owner = this.scene.scene;
+    const data = { origin: owner.key, build: loadout(this.run) };
+    owner.sleep();
+    owner.launch(sceneKeys.game, { trial: data });
+  }
+
   shop() {
+    if (this.run.canAttune) return this.attune();
     const r = this.run,
       token = r.offerId;
     const rows: Option[] = r.stock.map((item: Good) => {
@@ -207,15 +246,9 @@ export class BuildPanel {
           : undefined,
       ];
     });
-    const rest = this.context?.kind === "rest" ? this.context : undefined;
-    const garden = this.context?.kind === "garden" ? this.context : undefined;
-    const hint = rest ? rest.afterClose + " · Esc 关闭"
-      : garden ? "整备结束后前往发光出口。当前角色状态会带入下一区域。"
-      : "可携带构筑重战日曜广场以测试跨关继承。";
-    const exitLabel = rest ? `关闭${rest.title}`
-      : garden ? (garden.last ? "开启教学楼通路" : "开启区域出口")
-      : r.stage < 4 ? "携带构筑重战广场 · 验证模式" : "完成验证 · 返回菜单（Boss 尚未开放）";
-    this.show(rest?.title ?? "整备商店", this.summary() + "\n" + hint, [
+    const hint = [rankText(r.ranks), ...linkIds.filter(k => linked(r.ranks,k)).map(k => links[k].name)].join("    /    ");
+    this.show(this.area?.restHint ? this.area.name : "整备商店",
+      [this.summary(), hint, this.area?.restHint].filter(Boolean).join("\n"), [
       ...rows,
       ["刷新随机商品    " + coins.refresh + " 金币", r.gold >= coins.refresh ? () => {
         if (r.refresh(token)) this.shop();
@@ -227,15 +260,16 @@ export class BuildPanel {
           this.shop();
         },
       ],
-      ["角色属性", () => this.stats(() => this.shop())],
+      ["角色属性与共鸣", () => this.stats(() => this.shop())],
+      ["携带构筑试招    ·    返回后保留商店和出勤进度", () => this.trial(), "accent"],
       [
-        exitLabel,
+        this.area?.exitLabel ?? (r.stage < 4 ? "携带构筑重战广场 · 验证模式" : "完成验证 · 返回菜单（Boss 尚未开放）"),
         () => {
-          if (rest ? r.closeShop(token) : r.depart(token, { preserveEffects: Boolean(garden) })) {
+          if (this.area?.restHint ? r.closeShop(token) : r.depart(token)) {
             this.hide();
             this.proceed();
           }
-        },
+        }, "accent",
       ],
     ]);
   }

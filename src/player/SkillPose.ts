@@ -86,7 +86,7 @@ export function skillPose(
     const swing = unit((cast.time - wind) / active);
     const settle = ease(unit((cast.time - wind - active) / tail));
     // 反向拧腰蓄力，生效段匀速扫满一周，余势回到起手方向。
-    const angle = Math.atan2(cast.aim.y, cast.aim.x) + circle * (swing - (draw - settle) / 8);
+    const angle = Math.atan2(cast.aim.y, cast.aim.x) + circle * (swing * (cast.mutation === "a" ? 2 : 1) - (draw - settle) / 8);
     const blade = { x: Math.cos(angle), y: Math.sin(angle) };
     if (settle > 0.95) return;
     return {
@@ -95,6 +95,27 @@ export function skillPose(
         direction: sector(angle),
         column: cast.time < wind * 0.72 || settle > 0.57 ? 0 : 1,
         forward: 5 * (draw - settle), lift: 5 * Math.sin(Math.PI * swing) - 3 * (draw - settle),
+      },
+    };
+  }
+  if (cast && cast.id !== "boost") {
+    const { aim, id, time } = cast;
+    const [wind, active, tail] = skills[id].timing;
+    const angle = Math.atan2(aim.y, aim.x);
+    const side = aim.x < 0 ? -1 : 1;
+    const lift = ease(unit(time / (wind || 0.08)));
+    const settle = ease(unit((time - wind - active) / tail));
+    const hit = ease(unit((time - wind) / active));
+    const parry = id === "counter";
+    const strike = parry ? (cast.fired ? settle : 0) : hit;
+    const guard = lift * (1 - strike) * (1 - settle);
+    const rotation = angle - side * (parry ? 1.2 : 1.55) * guard;
+    return {
+      blade: { x: Math.cos(rotation), y: Math.sin(rotation) },
+      pose: {
+        direction: sector(angle), column: guard > 0.5 ? 4 : strike > 0.45 ? 1 : 0,
+        forward: -5 * guard + 10 * strike * (1 - settle),
+        lift: (id === "thunder" ? 10 : 3) * guard - 4 * strike * (1 - settle),
       },
     };
   }

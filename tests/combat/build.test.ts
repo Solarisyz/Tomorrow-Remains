@@ -162,7 +162,7 @@ for (const id of ["dash", "spin", "wave", "boost"] as const)
       }
     });
   }
-it("V10 双栏满级后只剩两个有效替换，取消无损失", () => {
+it("V10 两栏二级仍能抽到升级卡，取消替换无损失", () => {
   const { run: r } = setup();
   for (const id of ["spin", "dash", "spin"] as const) {
     r.clear(r.stage);
@@ -170,7 +170,7 @@ it("V10 双栏满级后只剩两个有效替换，取消无损失", () => {
     r.depart(r.offerId);
   }
   r.clear(4);
-  expect(r.choices).toEqual(["wave", "boost"]);
+  expect(r.choices).toEqual(["dash", "spin", "wave"]);
   expect(r.choose(r.offerId, { id: "wave" })).toBe(false);
   expect(r.choose(r.offerId, { id: "wave", slot: 1 })).toBe(true);
   expect(r.slots[1]?.level).toBe(1);
@@ -211,47 +211,30 @@ it("V15–16 四次模拟结算，状态继承与新局隔离", () => {
   expect(new RunState().gold).toBe(0);
 });
 
-it.each([
-  ["entrance", 120, 24, 1, 1],
-  ["stable", 140, 29, 1.15, 2],
-] as const)("教学楼直达构筑 %s", (stage, hp, atk, haste, overloadLevel) => {
-  const run = RunState.atSchoolEntry(stage);
-  expect(run.hp.state).toEqual({ current: hp, max: hp });
-  expect(run.stats.value).toMatchObject({ hp, atk, haste });
-  expect(run.slots).toMatchObject([{ id: "wave", level: 2 }, { id: "boost", level: overloadLevel }]);
-  expect(run.gold).toBe(130);
+it.each(["battle", "boss"] as const)("休息站补给关店后返回 %s 阶段，不消耗强化轮次", phase => {
+  const { run } = setup("wave");
+  run.phase = phase;
+  run.stage = phase === "boss" ? 5 : 3;
+  const stage = run.stage;
+  run.hp.takeDamage({ amount: 28 });
+  run.gold = 130;
   expect(run.openRestShop()).toBe(true);
   expect(run.openRestShop()).toBe(false);
-});
-
-it("第一章跨区和离店继承生命、槽位、属性、金币、护盾和冷却", () => {
-  const { run } = setup("wave");
-  run.stats.set("build", { hp: 25, atk: 5 });
-  run.stats.set("boost", { haste: 0.3 }, {}, 4);
-  run.hp.resize(125);
-  run.hp.takeDamage({ amount: 28 });
-  run.shield = 12;
-  run.slots[0]!.remaining = 2.5;
-  run.slots[0]!.total = 4;
-  expect(run.clear(1, { preserveEffects: true })).toBe(true);
-  expect(run.choose(run.offerId, "gold")).toBe(true);
-  expect(run.depart(run.offerId, { preserveEffects: true })).toBe("battle");
-
-  expect(run.openRestShop()).toBe(true);
   const openingOffer = run.offerId;
+  expect(run.canAttune).toBe(false);
+  expect(run.depart(openingOffer)).toBeUndefined();
   expect(run.buy(openingOffer, "small")).toBe(true);
-  expect(run.hp.state).toEqual({ current: 92, max: 125 });
+  expect(run.hp.state).toEqual({ current: 92, max: 100 });
   expect(run.closeShop(openingOffer)).toBe(false);
   const finalOffer = run.offerId;
   expect(run.closeShop(finalOffer)).toBe(true);
   expect(run.openRestShop()).toBe(true);
   expect(run.buy(finalOffer, "small")).toBe(false);
+  expect(run.closeShop(run.offerId)).toBe(true);
+  expect(run.phase).toBe(phase);
+  expect(run.stage).toBe(stage);
   expect(run.gold).toBe(100);
-  expect(run.shield).toBe(12);
-  expect(run.stats.value).toMatchObject({ atk: 29, haste: 1.3 });
-  expect(run.stats.remaining("boost")).toBe(4);
-  expect(run.slots[0]).toEqual({ id: "wave", level: 1, remaining: 2.5, total: 4 });
-  expect(run.stage).toBe(2);
+  expect(run.slots[0]).toMatchObject({ id: "wave", level: 1 });
 });
 
 it("V09 剑气碰墙后不命中背面目标，瞬发增益仅触发一次", () => {
@@ -440,14 +423,15 @@ it("首段只击退，二段不打断，第三段只硬直", () => {
   ]);
 });
 
-it.each(["spin", "wave", "dash"] as const)("%s 单次施法只触发一次受击反馈", id => {
+it.each(["spin", "wave", "dash"] as const)("%s 仅造成伤害，无击退与硬直", id => {
   const { step, target } = setup(id);
   if (id === "dash") target.position.x = 20;
   const knockback = vi.fn();
   Object.assign(target, { knockback });
   step(0, false, true);
   for (let i = 0; i < 40; i++) step(0.02);
-  expect(knockback.mock.calls).toEqual([[origin, id === "spin" ? skills.spin.push : 12, 0.16]]);
+  expect(target.health.current).toBe(1000 - Math.round(24 * skills[id].power[0]));
+  expect(knockback).not.toHaveBeenCalled();
 });
 
 it("致命一击不再启动击退", () => {

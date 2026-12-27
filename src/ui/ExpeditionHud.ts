@@ -66,22 +66,6 @@ export class ExpeditionHud {
     this.caption.setText(name + text).setVisible(true);
   }
 
-  showReward(confirm: () => void): void {
-    const scene = this.scene;
-    const panel = this.dialog("发现共鸣残响", "选择一枚残响，开启下一段通路。当前选项为强化占位。", 364);
-    for (const [i, name] of ["锋芒", "疾行", "护持"].entries()) {
-      const x = 440 + i * 200;
-      const crystal = scene.add.polygon(x, 358, [0, 20, 14, 0, 28, 20, 14, 40], [0x98e9ef, 0xb8caff, 0xe2c9f8][i]);
-      const card = scene.add.rectangle(x, 385, 178, 122, 0x22475f).setStrokeStyle(1, 0x588ca4)
-        .setScrollFactor(0)
-        .setInteractive({ useHandCursor: true })
-        .on("pointerover", () => card.setFillStyle(0x33647d))
-        .on("pointerout", () => card.setFillStyle(0x22475f))
-        .on("pointerup", confirm);
-      panel.add([card, crystal, label(scene, x, 401, name, 22, palette.text, true).setOrigin(0.5)]);
-    }
-  }
-
   showPause(resume: () => void, restart: () => void, menu: () => void, stats?: () => void): void {
     const restartLabel = stats ? "重新出勤" : "从入口重开";
     const panel = this.dialog("调查暂停", "Esc 继续   ·   T " + restartLabel + "   ·   M 返回主菜单", 244);
@@ -119,7 +103,7 @@ export class ExpeditionHud {
   showResult(title: string, description: string, restart: () => void, menu: () => void): void {
     const panel = this.dialog(title, description, 244);
     panel.add([
-      this.fixedButton(547, 158, "从入口重开", restart),
+      this.fixedButton(547, 158, "重新出勤", restart),
       this.fixedButton(733, 158, "返回主菜单", menu, true),
     ]);
   }

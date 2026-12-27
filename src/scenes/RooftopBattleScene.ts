@@ -9,6 +9,7 @@ import gameConfig from "../config/game.json";
 import { skyRay, roof } from "../config/skyRay";
 import { gardenCombat } from "../config/skyGarden";
 import type { Point } from "../core/contracts";
+import { audioMix } from "../core/AudioMix";
 import { InputManager } from "../core/InputManager";
 import { restartKey } from "../core/keyBindings";
 import { SkyRay } from "../enemies/SkyRay";
@@ -17,7 +18,8 @@ import { constrain, floorPoint, polar } from "../levels/Rooftop";
 import { PlaceholderPlayer } from "../player/PlaceholderPlayer";
 import { rooftopDefeat, rooftopIntro } from "../story/chapterOne";
 import { button, label, palette } from "../ui/academyWidgets";
-import { RunState } from "../upgrades/RunState";
+import type { RunState } from "../upgrades/RunState";
+import { ExpeditionRun } from "../upgrades/ExpeditionRun";
 import { WeaponMount } from "../weapons/WeaponMount";
 import type { FloatingSchoolArrival } from "./FloatingSchoolScene";
 import { RooftopDefeat } from "./RooftopDefeat";
@@ -58,7 +60,7 @@ export class RooftopBattleScene extends Phaser.Scene {
 
   constructor() { super(sceneKeys.rooftopBattle); }
 
-  init({run = RunState.atSchoolEntry("stable"), stableReturn}: Arrival) {
+  init({ run = new ExpeditionRun("stable"), stableReturn }: Arrival = {}) {
     this.arrival = {run, stableReturn};
     this.run = run.startBossAttempt();
     this.phase = "battle";
@@ -81,11 +83,10 @@ export class RooftopBattleScene extends Phaser.Scene {
     this.player.body.reset(roof.player.x, roof.player.y);
     this.weapon = new WeaponMount(this, gameConfig.player.weaponOffset);
     this.controls = new InputManager(this);
-    this.combat = new CombatController(undefined, this.run, new DamageResolver(Math.random, hit => {
+    this.combat = new CombatController(undefined, this.run, new DamageResolver(Math.random, (hit, position) => {
       this.events.emit("combat:hit", hit);
-      this.view.hitStop.request(hit);
       if (hit.targetId === this.ray.id && hit.applied) {
-        this.view.feedback.hit(this.ray.position, hit.applied, hit.kind === "normal" && hit.segment === 3);
+        this.view.confirmHit(hit, position ?? this.ray.position);
         this.art.hit();
       }
     }));
@@ -99,6 +100,7 @@ export class RooftopBattleScene extends Phaser.Scene {
       .on("keydown-M", this.menu).on("keydown-" + restartKey, this.restart);
     if (this.cache.audio.exists(musicKey)) {
       this.music = this.sound.add(musicKey, {loop: true, volume: 0.4});
+      audioMix.attach(this.music, "music", 0.4);
       this.music.play();
     }
     this.events.once("shutdown", () => {
@@ -156,15 +158,15 @@ export class RooftopBattleScene extends Phaser.Scene {
     this.player.body.stop();
     this.combat.stagger(aim, true);
     this.view.feedback.cancelSwing();
-    this.view.feedback.playerImpact.start(aim, this.player, this.weapon, this.combat, false);
+    this.view.feedback.playerImpact.start(aim, this.player, this.weapon, this.combat, false, false);
   }
 
   private readonly hurt = (amount: number, source: string, at: Point) => {
-    if (this.combat.isInvulnerable || this.ray.time < this.safeUntil) return;
-    const hit = this.run.receiveDamage(this.combat.damage, amount, source);
+    if (this.ray.time < this.safeUntil || this.view.evadeContact(this.player, at) !== "exposed") return;
+    const hit = this.combat.receiveDamage(amount, source, this.player.position);
     if (!hit || !(hit.applied || hit.absorbed)) return;
     this.safeUntil = this.ray.time + gardenCombat.hitProtectionMs / 1000;
-    this.view.receiveHit(at, this.player, this.weapon, hit.applied === 0);
+    this.view.receiveHit(at, this.player, this.weapon, hit);
   };
 
   private createHud() {
@@ -245,6 +247,7 @@ export class RooftopBattleScene extends Phaser.Scene {
       this.phase = "paused";
       this.freeze();
       this.music?.pause();
+      this.view.silence();
       this.tweens.pauseAll();
       this.dialog("战斗暂停");
     } else if (this.phase === "paused") {

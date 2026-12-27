@@ -1,6 +1,5 @@
 import Phaser from "phaser";
 import type { CombatTarget } from "../combat/CombatTypes";
-import { combatConfig } from "../config/combat";
 import {
   gardenIdle, gardenLunges, gardenMonsterAction, gardenMonsterBodySize, gardenMonsters, gardenMonsterTactics, gardenSpores, prismGuard,
   type GardenMonsterKind,
@@ -32,6 +31,7 @@ type Action =
   | { phase: "dead" };
 
 export class GardenMonster implements CombatTarget {
+  readonly meleeRadius = gardenMonsterBodySize / 2;
   readonly collider: Phaser.GameObjects.Zone;
   private readonly recoil: EnemyRecoil;
   private readonly body: Phaser.Physics.Arcade.Body;
@@ -62,7 +62,7 @@ export class GardenMonster implements CombatTarget {
     private readonly phase: number,
     private readonly clock: () => number,
     readonly group: number,
-    private readonly onHit: (position: Point, amount: number) => void,
+    private readonly onHit: () => void,
     private readonly attackerPosition?: () => Point,
   ) {
     this.spec = gardenMonsters[kind];
@@ -100,20 +100,28 @@ export class GardenMonster implements CombatTarget {
   }
 
   takeDamage(request: DamageRequest): DamageResult {
-    if (this.attackerPosition && this.shieldCovers(this.attackerPosition())) {
+    const guarded = !!this.attackerPosition && this.shieldCovers(this.attackerPosition());
+    if (guarded) {
       request = { ...request, amount: Math.round(request.amount * prismGuard.shieldDamageRatio) };
       this.shieldHitAt = this.clock();
     }
     const result = this.hp.takeDamage(request);
     if (result.applied > 0) {
       this.hurtAt = this.clock();
-      this.onHit(this.position, result.applied);
+      this.onHit();
       if (result.defeated) this.die();
     }
-    return result;
+    return guarded ? { ...result, guarded: true } : result;
   }
 
-  knockback(origin: Point, distance: number, stun = combatConfig.enemyHit.skill.stun): void {
+  pull(center: Point) {
+    if (this.defeated) return;
+    // 冲刺以绝对路径移动，先结束冲刺，避免下一帧回跳。
+    if (this.action.phase === "lunge") this.recover(this.clock());
+    this.recoil.pull(center);
+  }
+
+  knockback(origin: Point, distance: number, stun = 0): void {
     if (this.defeated || this.shieldCovers(this.attackerPosition?.() ?? origin)) return;
     this.recoil.start(origin, distance, stun, gardenFacingVector[this.facing]);
     if (stun > 0) {

@@ -1,5 +1,4 @@
 import { EnemyRecoil } from "./EnemyRecoil";
-import { combatConfig } from "../config/combat";
 import Phaser from "phaser";
 import type { AcademyEnemyConfig } from "../config/academy";
 import type { Damageable, DamageRequest, DamageResult, Point } from "../core/contracts";
@@ -12,6 +11,7 @@ const robotSize = { width: 34, height: 30 };
 type Action = "approach" | "charge" | "recover";
 
 export class AcademyRobot implements Damageable {
+  readonly meleeRadius = Math.min(robotSize.width, robotSize.height) / 2;
   readonly collider: Phaser.GameObjects.Zone;
   private readonly recoil: EnemyRecoil;
   private readonly body: Phaser.Physics.Arcade.Body;
@@ -53,7 +53,11 @@ export class AcademyRobot implements Damageable {
     return this.healthPool.state;
   }
 
-  knockback(origin: Point, distance: number, stun = combatConfig.enemyHit.skill.stun) {
+  pull(center: Point) {
+    if (this.health.current > 0) this.recoil.pull(center);
+  }
+
+  knockback(origin: Point, distance: number, stun = 0) {
     this.recoil.start(origin, distance, stun, this.direction);
     if (stun <= 0) return;
     this.action = "approach";

@@ -22,6 +22,36 @@ function smooth(t: number): number {
   return t * t * (3 - 2 * t);
 }
 
+// 闪避后低身收剑，出刺时跨步提膝，收势接上挑起手。仅改变显示重心。
+export function flashPose(elapsed: number, start: number, end: number, total: number): AttackPose | undefined {
+  const wind = smooth(Math.min(1, elapsed / start));
+  const swing = Math.max(0, Math.min(1, (elapsed - start) / (end - start)));
+  const settle = smooth(Math.max(0, Math.min(1, (elapsed - end) / (total - end))));
+  if (settle > 0.93) return;
+  const reach = 1 - (1 - Math.min(1, swing * 2.5)) ** 3;
+  return {
+    column: elapsed < start || settle > 0.72 ? 0 : 1, dash: true,
+    forward: (4 - 12 * wind + 28 * reach) * (1 - settle),
+    lift: (-6 + 7 * reach + 6 * Math.sin(Math.PI * swing)) * (1 - settle),
+  };
+}
+
+// 保留闪袭结束时的握剑姿势，借下一段前摇收回重心。破阵省略上挑，需从平刺抬剑。
+export function fromFlash(from: AttackPose, to: AttackPose, wind: number, facing: Point): AttackPose {
+  const t = smooth(Math.min(1, wind / 0.6));
+  if (t === 1) return to;
+  const frame = frameDirection(facing);
+  const angle = frame === 1 || frame === 3 ? -Math.PI / 4 : 0;
+  return {
+    column: t < 0.36 ? from.column : t < 0.65 ? 1 : to.column,
+    dash: t < 0.36,
+    forward: from.forward + (to.forward - from.forward) * t,
+    lift: from.lift + (to.lift - from.lift) * t,
+    elevation: to.elevation === undefined ? undefined : angle + (to.elevation - angle) * t,
+    frontTilt: (to.frontTilt ?? 0) * t,
+  };
+}
+
 // 同一时间单位即可，训练营传秒，广场传毫秒。
 export function attackPose(
   stage: number, elapsed: number, start: number, end: number, total: number, facing?: Point,

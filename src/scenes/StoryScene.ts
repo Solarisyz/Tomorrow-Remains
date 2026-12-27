@@ -1,3 +1,4 @@
+import type { ExpeditionRun } from "../upgrades/ExpeditionRun";
 import Phaser from "phaser";
 import { floatingSchool } from "../config/floatingSchool";
 import { storyTextures } from "../core/assets";
@@ -7,7 +8,6 @@ import { chapterOne, rooftopEnding, schoolArrival, skyGardenArrival, stableNodeC
 import { StoryAudio } from "../story/StoryAudio";
 import { label, palette } from "../ui/academyWidgets";
 import { StoryDialogue } from "../ui/StoryDialogue";
-import type { RunState } from "../upgrades/RunState";
 import { RooftopEpilogue } from "./RooftopEpilogue";
 import { sceneKeys } from "./sceneKeys";
 
@@ -21,7 +21,7 @@ const backgrounds = {
 };
 type StoryStart = {
   section?: keyof typeof sections;
-  run?: RunState;
+  run?: ExpeditionRun;
   music?: SchoolMusic;
   stableReturn?: Point;
   resumeGarden?: () => void;
@@ -34,7 +34,7 @@ export class StoryScene extends Phaser.Scene {
   private schoolMusic?: SchoolMusic;
   private background?: Phaser.GameObjects.Image;
   private script: readonly StoryEvent[] = chapterOne;
-  private run?: RunState;
+  private run?: ExpeditionRun;
   private stableReturn?: Point;
   private resumeGarden?: () => void;
   private nextIndex = 0;

@@ -25,7 +25,7 @@ body {
   min-height: 36px;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 24px;
   padding: 0 18px;
   border-top: 1px solid #2d465a;
   background: #101e2b;
@@ -33,20 +33,46 @@ body {
   font: 13px system-ui, sans-serif;
 }
 
-#master-volume {
-  width: min(150px, 34vw);
+.volume-control {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 4ch;
+  align-items: center;
+  gap: 10px;
+  width: min(256px, 44vw);
+}
+
+.volume-control input {
+  width: 100%;
+  min-width: 0;
   margin: 0;
   accent-color: #82dbea;
   cursor: pointer;
 }
 
-#master-volume:focus-visible {
+.volume-control input:focus-visible {
   outline: 2px solid #82dbea;
   outline-offset: 3px;
 }
 
-#master-volume-value {
+.volume-control span {
   min-width: 4ch;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+#effects-volume {
+  accent-color: #ffbf83;
+}
+
+@media (max-width: 520px) {
+  .game-controls {
+    display: grid;
+    justify-content: stretch;
+    gap: 6px;
+    padding: 7px 16px;
+  }
+
+  .volume-control {
+    width: 100%;
+  }
 }

@@ -11,10 +11,10 @@ const right = { x: 1, y: 0 };
 const first = longswordAttacks[0];
 
 it.each([
-  { attack: first, far: 150 },
-  { attack: longswordAttacks[1], far: 90 },
-  { attack: longswordAttacks[2], far: 90 },
-])("$attack.id 八向矩形从前方 30 延伸至 $far，包含四角并排除边界外的点", ({ attack, far }) => {
+  { attack: first, far: 150, halfWidth: 25 },
+  { attack: longswordAttacks[1], far: 110, halfWidth: 30 },
+  { attack: longswordAttacks[2], far: 110, halfWidth: 30 },
+])("$attack.id 八向矩形从前方 30 延伸至 $far，包含四角并排除边界外的点", ({ attack, far, halfWidth }) => {
   for (let i = 0; i < 8; i++) {
     const aim = { x: Math.cos(i * Math.PI / 4), y: Math.sin(i * Math.PI / 4) };
     const hit = (d: number, side: number) => inAttack(origin, aim, {
@@ -23,9 +23,9 @@ it.each([
     expect(hit(29.99, 0)).toBe(false);
     expect(hit(far + 0.01, 0)).toBe(false);
     for (const sign of [-1, 1]) {
-      expect(hit(30, sign * 25)).toBe(true);
-      expect(hit(far, sign * 25)).toBe(true);
-      expect(hit(60, sign * 25.01)).toBe(false);
+      expect(hit(30, sign * halfWidth)).toBe(true);
+      expect(hit(far, sign * halfWidth)).toBe(true);
+      expect(hit(60, sign * (halfWidth + 0.01))).toBe(false);
     }
   }
 });
@@ -77,7 +77,7 @@ it("T20 生效窗口结束后进入范围不命中", () => {
   expect(target.health.current).toBe(1000);
 });
 
-it.each([[90, 903], [91, 976]])("T05/08/09 目标在前方 %i 时按各段范围结算，无第四段", (distance, remaining) => {
+it.each([[110, 903], [111, 976]])("T05/08/09 目标在前方 %i 时按各段范围结算，无第四段", (distance, remaining) => {
   const { combat, step, target } = setup();
   target.position.x = distance;
   step(0.12);
@@ -181,4 +181,15 @@ it("调试范围与生效区间同步，闪避清空范围，结束恢复首段�
   step(0.45);
   expect(combat.attackPhase).toBe("preview");
   expect(combat.rangeAttack).toBe(first);
+});
+
+it("贴身判定接受近端相交的躯体，远端、侧面和背后不扩张", () => {
+  for (const attack of longswordAttacks) {
+    const hit = (x: number, y = 0) => inAttack(origin, right, { x, y }, attack, 15);
+    expect(hit(27)).toBe(true);
+    expect(hit(14)).toBe(false);
+    expect(hit(-1)).toBe(false);
+    expect(hit(27, attack.hitbox.width / 2 + 0.1)).toBe(false);
+    expect(hit(attack.hitbox.centerOffset + attack.hitbox.length / 2 + 0.01)).toBe(false);
+  }
 });

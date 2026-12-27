@@ -59,6 +59,13 @@ export class PlayerStats {
     if (dirty) this.snapshot = Object.freeze(this.calculate());
   }
 
+  // 返回值可独立编辑，试招副本不持有本局的修正对象。
+  modifiers() {
+    return Array.from(this.sources, ([id, m]) => ({
+      id, add: { ...m.add }, ratio: { ...m.ratio }, seconds: m.seconds,
+    }));
+  }
+
   permanent() {
     return this.calculate(true);
   }

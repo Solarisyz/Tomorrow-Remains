@@ -25,6 +25,10 @@ export class HitStop {
     this.remaining = Math.max(this.remaining, duration);
   }
 
+  perfectDodge() {
+    this.remaining = Math.max(this.remaining, combatConfig.perfectDodge.hitStop);
+  }
+
   advance(dt: number) {
     // 按最近的完整渲染帧取整，避免高刷新率下按固定帧数缩短停顿。
     this.frozen = this.remaining > 0 && this.remaining >= dt / 2;

@@ -1,3 +1,4 @@
+import { dodgeFactor } from "../combat/Dodge";
 import { hitFrame, knockbackSpeed, type HitPose } from "./HitReaction";
 import { waveHeight } from "./SkillPose";
 import { frameDirection } from "./Facing";
@@ -32,6 +33,7 @@ export class PlaceholderPlayer {
   private facingFrame = 6; // 八向图的正上方
   private readonly cycle = new RunCycle();
   private moving = false;
+  private evasion?: { direction: Point; speed: number; elapsed: number };
   private push?: { aim: Point; elapsed: number };
   private hand?: Point;
 
@@ -89,18 +91,23 @@ export class PlaceholderPlayer {
   move(input: InputSnapshot, facing = input.aim, dodge?: Point, attacking = false, base = player.moveSpeed, motion?: {factor:number;velocity?:Point}): void {
     // 普攻自动沿本段锁定方向前进，闪避取消时立即接管移动。
     const { x, y } = dodge ?? (attacking ? facing : input.move);
-    const multiplier = dodge ? combatConfig.dodgeSpeedMultiplier
-      : attacking ? combatConfig.attackMoveSpeedMultiplier : 1;
+    const multiplier = attacking ? combatConfig.attackMoveSpeedMultiplier : 1;
     const speed = base * (motion?.factor ?? multiplier);
     this.push = undefined;
-    this.body.setVelocity(motion?.velocity?.x ?? x * speed, motion?.velocity?.y ?? y * speed);
+    if (dodge) {
+      this.evasion ??= { direction: dodge, speed: base, elapsed: 0 };
+      this.resumeDodge();
+    } else {
+      this.evasion = undefined;
+      this.body.setVelocity(motion?.velocity?.x ?? x * speed, motion?.velocity?.y ?? y * speed);
+    }
     this.moving = x !== 0 || y !== 0;
     if (this.hasEightDirections || this.character === "shion") {
       this.facingFrame = frameDirection(facing);
     }
   }
 
-  syncVisual(aim: Point, pose?: AttackPose, dodgeProgress?: number): void {
+  syncVisual(aim: Point, pose?: AttackPose, dodgeProgress?: number, perfect?: number): void {
     const { x, y } = this.position;
     const travel = Math.hypot(x - this.shadow.x, y + footOffset - this.shadow.y);
     this.shadow.setPosition(x, y + footOffset);
@@ -123,7 +130,7 @@ export class PlaceholderPlayer {
     const step = this.cycle.advance(travel, (this.hasRun || shion) && this.moving && dodgeProgress === undefined,
       this.sprite.scene.time.now);
     if (dodgeProgress !== undefined) {
-      const frame = dodgeFrame(this.facingFrame, dodgeProgress);
+      const frame = dodgeFrame(this.facingFrame, dodgeProgress, perfect);
       if (shion) {
         this.showFrame(shionTextures.dodge, Number(frame.key), shionActionLayout, frame.flip);
       } else {
@@ -132,7 +139,7 @@ export class PlaceholderPlayer {
         this.sprite.setTexture(textures.characterEDodge, frame.key).setScale(0.32).setFlipX(frame.flip)
           .setOrigin(frame.originX, frame.originY);
       }
-      this.sprite.setY(y + footOffset - 6 * frame.lift);
+      this.sprite.setY(y + footOffset - frame.heightOffset).setRotation(frame.lean);
       this.shadow.setScale(1.1 - 0.2 * frame.lift, 0.85).setAlpha(1 - 0.35 * frame.lift);
       this.hand = undefined;
       return;
@@ -186,13 +193,25 @@ export class PlaceholderPlayer {
     this.hand = shion ? shionRunGrip(frame, flip) : characterEHand(direction, step);
   }
 
+  resumeDodge() {
+    if (!this.evasion) return;
+    const { direction, speed, elapsed } = this.evasion;
+    const v = speed * dodgeFactor(elapsed, 1 / this.body.world.fps);
+    this.body.setVelocity(direction.x * v, direction.y * v);
+  }
+
   knockBack(aim: Point) {
+    this.evasion = undefined;
     this.moving = false;
     this.push = { aim, elapsed: 0 };
     this.applyPush(1 / this.body.world.fps);
   }
 
   private advancePush(dt: number) {
+    if (this.evasion) {
+      this.evasion.elapsed += dt;
+      this.resumeDodge();
+    }
     if (!this.push) return;
     this.push.elapsed += dt;
     const { aim, elapsed } = this.push;
