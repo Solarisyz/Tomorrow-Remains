@@ -1,4 +1,4 @@
-import type { Damageable, DamageResult } from "../core/contracts";
+import type { Damageable, DamageResult, Point } from "../core/contracts";
 import type { Stats } from "../player/PlayerStats";
 
 export interface Defense {
@@ -29,7 +29,7 @@ export class DamageResolver {
   last?: Hit;
   constructor(
     private readonly random = Math.random,
-    private readonly notify?: (hit: Hit) => void,
+    private readonly notify?: (hit: Hit, position?: Point) => void,
   ) {}
   next() {
     return ++this.serial;
@@ -37,7 +37,7 @@ export class DamageResolver {
 
   hit(
     strike: Strike,
-    target: Damageable,
+    target: Damageable & { readonly position?: Point },
     seen: Set<string>,
     defense: Defense = { def: 0, reduction: 0, shield: 0 },
   ) {
@@ -67,13 +67,16 @@ export class DamageResolver {
     seen.add(key);
     const absorbed = Math.min(amount, defense.shield);
     defense.shield -= absorbed;
+    // 致命一击可能在 takeDamage 中销毁碰撞体，提前保存世界坐标。
+    const point = target.position;
+    const position = point && { x: point.x, y: point.y };
     const result =
       amount > absorbed
         ? target.takeDamage({ sourceId, amount: amount - absorbed })
         : { applied: 0, defeated: false, health: target.health };
     const hit = { ...result, sourceId, instance, segment, kind, targetId: target.id, critical, absorbed };
     this.last = hit;
-    this.notify?.(hit);
+    this.notify?.(hit, position);
     return hit;
   }
 }

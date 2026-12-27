@@ -21,5 +21,8 @@ export type AttackData = {
 
 export interface CombatTarget extends Damageable {
   readonly position: Point;
+  /** 近身时取目标朝剑刃方向的身体边缘，不增加侧向和远端射程。 */
+  readonly meleeRadius?: number;
+  pull?(center: Point): void;
   knockback?(origin: Point, distance: number, stunSeconds?: number): void;
 }

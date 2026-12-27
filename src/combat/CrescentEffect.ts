@@ -1,5 +1,6 @@
 import { behindPlayer } from "../player/Facing";
 import type Phaser from "phaser";
+import { waveHeight } from "../player/SkillPose";
 import { skills } from "../config/build";
 import type { Point } from "../core/contracts";
 import { crescentEdge, crescentScale } from "../skills/CrescentShape";
@@ -37,7 +38,11 @@ export class CrescentEffect {
       // 只在出刃帧采样剑尖。后续转身、闪避或挥剑都不会牵动飞行中的月牙。
       let tip = this.launches.get(bolt);
       if (!tip) {
-        tip = sword.tip;
+        const dir = bolt.cast.aim;
+        tip = bolt.cast === cast ? sword.tip : {
+          x: bolt.origin.x + dir.x * bolt.launch,
+          y: bolt.origin.y + dir.y * bolt.launch - waveHeight,
+        };
         this.launches.set(bolt, tip);
       }
       const aim = bolt.cast.aim;

@@ -1,3 +1,5 @@
+import { drawZones } from "./ZoneEffects";
+import { spinRadius } from "../skills/SkillController";
 import { CrescentEffect } from "./CrescentEffect";
 import type Phaser from "phaser";
 import { skills } from "../config/build";
@@ -10,7 +12,7 @@ type Image = Phaser.GameObjects.Image;
 type Edge = { center: Point; tip: Point; angle: number; age: number; rear: boolean };
 const mix = (a: Point, b: Point, t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 
-function capture(copy: Image, source: Image) {
+export function capture(copy: Image, source: Image) {
   copy.setTexture(source.texture.key, source.frame.name)
     .setOrigin(source.originX, source.originY).setFlipX(source.flipX)
     .setScale(source.scaleX, source.scaleY).setRotation(source.rotation)
@@ -21,7 +23,7 @@ export class SkillEffects {
   private readonly crescent = new CrescentEffect();
   private readonly rear: Phaser.GameObjects.Graphics;
   private readonly front: Phaser.GameObjects.Graphics;
-  private readonly ghosts: { body: Image; sword: Image; age: number }[] = [];
+  private readonly ghosts: { body: Image; sword: Image; age: number; armed: boolean }[] = [];
   private readonly edges: Edge[] = [];
   private previousBoost = 0;
   private age = Infinity;
@@ -58,29 +60,56 @@ export class SkillEffects {
   render(dt: number, combat: CombatController, player: PlaceholderPlayer, sword: WeaponMount) {
     this.rear.clear();
     this.front.clear();
+    drawZones(combat.skills, player.position, this.rear, this.front);
     this.crescent.render(dt, combat.skills, sword, this.rear, this.front);
     const cast = combat.skills.cast;
     const position = player.position;
+    if (combat.charged && combat.attack) {
+      // 引星的光点由护手沿剑刃移到剑尖，使用实际握点、旋转和遮挡层。
+      const { x, y, depth } = sword.sprite;
+      const pen = depth < 2 ? this.rear : this.front;
+      const { activeStart, activeEnd } = combat.attack;
+      const u = Math.min(1, combat.elapsed / activeStart);
+      const alpha = 1 - Math.max(0, Math.min(1, (combat.elapsed - activeStart) / (activeEnd - activeStart)));
+      const light = mix({ x, y }, sword.tip, u);
+      pen.lineStyle(6, 0x3abaff, alpha * 0.47).lineBetween(x, y, light.x, light.y)
+        .lineStyle(2, 0xb6ffff, alpha).lineBetween(x, y, light.x, light.y)
+        .fillStyle(0xc7faff, alpha).fillCircle(light.x, light.y, 4);
+      for (let i = 0; i < 4; i++) {
+        const angle = u * 1.1 + i * Math.PI / 2;
+        const dx = Math.cos(angle), dy = Math.sin(angle);
+        pen.fillStyle(0xffffff, alpha).fillTriangle(light.x - 2 * dy, light.y + 2 * dx,
+          light.x + 2 * dy, light.y - 2 * dx, light.x + dx * 13, light.y + dy * 13);
+      }
+    }
     for (const ghost of this.ghosts) {
       ghost.age += dt;
       const alpha = 0.58 * Math.max(0, 1 - ghost.age / 0.19) ** 2;
-      ghost.body.setAlpha(alpha).setVisible(alpha > 0);
-      ghost.sword.setAlpha(alpha).setVisible(alpha > 0);
+      ghost.body.setAlpha(ghost.armed ? alpha : alpha * 0.57).setVisible(alpha > 0);
+      ghost.sword.setAlpha(alpha).setVisible(ghost.armed && alpha > 0);
     }
-    if (cast?.id === "dash" && cast.time >= skills.dash.timing[0] && !combat.skills.recovery) {
+    const dash = cast?.id === "dash" && cast.time >= skills.dash.timing[0] && !combat.skills.recovery;
+    const dodge = combat.dodgeDirection && combat.perfectProgress === undefined;
+    if (dash || dodge || (combat.flashing && combat.attackPhase === "active")) {
       // 按实际位移留下全身快照，撞墙后不会继续生成。
-      if (!this.lastDash || Math.hypot(position.x - this.lastDash.x, position.y - this.lastDash.y) >= 21) {
+      if (!this.lastDash || Math.hypot(position.x - this.lastDash.x, position.y - this.lastDash.y) >= (dodge ? 29 : 21)) {
         const image = (depth: number) => this.scene.add.image(0, 0, player.sprite.texture.key)
           .setDepth(depth).setTint(0x6aefff);
-        const ghost = this.ghosts[this.next] ??= { body: image(1.2), sword: image(1.25), age: 0 };
+        const ghost = this.ghosts[this.next] ??= { body: image(1.2), sword: image(1.25), age: 0, armed: false };
         this.next = (this.next + 1) % 7;
         this.lastDash = { x: position.x, y: position.y };
         ghost.age = 0;
         capture(ghost.body, player.sprite);
-        capture(ghost.sword, sword.sprite);
-        ghost.body.setAlpha(0.58);
-        ghost.sword.setAlpha(0.58).setDepth(sword.sprite.depth < 2 ? 1.15 : 1.25);
+        ghost.armed = !dodge;
+        ghost.body.setAlpha(dodge ? 0.33 : 0.58).setTint(dodge ? 0x95b8ef : 0x65ffe1);
+        ghost.sword.setVisible(ghost.armed);
+        if (ghost.armed) {
+          capture(ghost.sword, sword.sprite);
+          ghost.sword.setAlpha(0.58).setDepth(sword.sprite.depth < 2 ? 1.15 : 1.25);
+        }
       }
+    } else this.lastDash = undefined;
+    if (dash) {
       const tip = sword.tip;
       const g = sword.sprite.depth < 2 ? this.rear : this.front;
       const { x, y } = cast.aim;
@@ -94,7 +123,7 @@ export class SkillEffects {
           { x: midX - y * width, y: midY + x * width },
         ], true);
       }
-    } else this.lastDash = undefined;
+    }
 
     for (const edge of this.edges) edge.age += dt;
     while (this.edges.length && this.edges[0].age > 0.145) this.edges.shift();
@@ -104,7 +133,7 @@ export class SkillEffects {
       const tip = sword.tip;
       const center = { x: position.x, y: position.y - 38 };
       const angle = Math.atan2(tip.y - center.y, (tip.x - center.x) * 0.82);
-      const radius = skills.spin.radius[cast.level] * 0.9;
+      const radius = spinRadius(cast) * 0.9;
       const outer = { x: center.x + radius * Math.cos(angle), y: center.y + radius * 0.82 * Math.sin(angle) };
       const g = depth < 2 ? this.rear : this.front;
       g.fillStyle(0xab86ff, 0.62).fillTriangle(x, y, tip.x, tip.y, outer.x, outer.y)

@@ -26,7 +26,7 @@ export class MenuScene extends Phaser.Scene {
       entries.removeAll(true);
       entries.add([
         button(this, 249, 316, 408, "第一章入口", showChapter, true),
-        button(this, 249, 379, 408, "进入训练营", () => this.scene.start(sceneKeys.game)),
+        button(this, 249, 379, 408, "进入训练营", () => this.scene.start(sceneKeys.game, {})),
       ]);
     };
 

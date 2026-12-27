@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { audioMix } from "./AudioMix";
 import solaceUrl from "../assets/audio/battle/solace.mp3";
 
 const schoolTrack = "school-solace";
@@ -37,6 +38,7 @@ export class SchoolMusic {
       track.destroy();
       return;
     }
+    audioMix.attach(track, "music", 0);
     this.track = track;
     if (this.manager.locked) this.manager.once(Phaser.Sound.Events.UNLOCKED, this.play);
     else this.play();
@@ -54,9 +56,10 @@ export class SchoolMusic {
     const track = this.track;
     if (!track || durationMs <= 0) return;
     this.clearFade();
-    track.setVolume(volumeAt(mix.dialogueDb));
+    const fader = audioMix.fader(track);
+    fader.volume = volumeAt(mix.dialogueDb);
     this.fade = scene.tweens.add({
-      targets: track, volume: volumeAt(mix.noticeDb), duration: mix.noticeFadeMs,
+      targets: fader, volume: volumeAt(mix.noticeDb), duration: mix.noticeFadeMs,
       hold: Math.max(0, durationMs - mix.noticeFadeMs), yoyo: true,
     });
   }
@@ -100,7 +103,7 @@ export class SchoolMusic {
     if (!this.track) return;
     this.clearFade();
     this.fade = scene.tweens.add({
-      targets: this.track, volume, duration, ease: "Sine.InOut",
+      targets: audioMix.fader(this.track), volume, duration, ease: "Sine.InOut",
       onComplete: () => {
         this.fade = undefined;
         done?.();

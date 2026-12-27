@@ -27,15 +27,25 @@ export class EnemyRecoil {
   }
 
   start(origin: Point, distance: number, stun: number, facing: Point) {
-    const { center, world } = this.body;
+    const { center } = this.body;
     const dir = normalize(center.x - origin.x, center.y - origin.y, { x: -facing.x, y: -facing.y });
+    this.displace({ x: dir.x * distance, y: dir.y * distance }, stun);
+  }
+
+  pull(center: Point) {
+    const here = this.body.center;
+    this.displace({ x: center.x - here.x, y: center.y - here.y }, 0);
+  }
+
+  private displace(offset: Point, stun: number) {
+    const world = this.body.world;
     if (!this.active) {
       world.on("worldstep", this.step, this);
       this.intent = { x: this.body.velocity.x, y: this.body.velocity.y };
     }
-    this.offset = { x: dir.x * distance, y: dir.y * distance };
+    this.offset = offset;
     this.stun = Math.max(stun, this.stun - this.elapsed);
-    this.duration = Math.max(this.stun, distance > 0 ? combatConfig.enemyHit.pushDuration : 0);
+    this.duration = Math.max(this.stun, combatConfig.enemyHit.pushDuration);
     this.elapsed = 0;
     if (this.stunned) {
       this.intent = { x: 0, y: 0 };

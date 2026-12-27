@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { reactionNames } from "../config/resonance";
 import { skills } from "../config/build";
 import type { Point } from "../core/contracts";
 import { waveHeight } from "../player/SkillPose";
@@ -45,10 +46,10 @@ function outline(g: Ink, points: Point[]) {
 }
 
 export function drawSkillRange(g: Ink, area: SkillArea) {
-  if (area.id === "spin") {
+  if ("center" in area) {
     const { center: { x, y }, radius } = area;
     g.fillStyle(green, 0.09).fillCircle(x, y, radius).lineStyle(2, green).strokeCircle(x, y, radius);
-    return `回旋斩 · 半径 ${radius} px`;
+    return `${area.id === "explosion" ? "月爆" : area.id === "quake" || area.id === "aftercut" ? reactionNames[area.id] : skills[area.id].name} · 半径 ${radius} px`;
   }
   if (area.id === "dash") {
     outline(g, capsule(area));
@@ -59,5 +60,6 @@ export function drawSkillRange(g: Ink, area: SkillArea) {
   outline(g, points);
   // 金线将同一判定投影到剑尖高度，方便区分视觉高度差和实际范围差。
   g.lineStyle(1.5, gold).strokePoints(points.map(({ x, y }) => ({ x, y: y - waveHeight })), true);
-  return `月牙剑气 · 宽 ${width.toFixed(1)} px`;
+  const name = area.variant === "starlight" ? reactionNames.starlight : area.variant === "boost" ? skills.boost.b[0] : skills.wave.name;
+  return `${name} · 宽 ${width.toFixed(1)} px`;
 }

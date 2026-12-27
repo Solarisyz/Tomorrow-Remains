@@ -66,28 +66,11 @@ export class ExpeditionHud {
     this.caption.setText(name + text).setVisible(true);
   }
 
-  showReward(confirm: () => void): void {
-    const scene = this.scene;
-    const panel = this.dialog("发现共鸣残响", "选择一枚残响，开启下一段通路。当前选项为强化占位。", 364);
-    for (const [i, name] of ["锋芒", "疾行", "护持"].entries()) {
-      const x = 440 + i * 200;
-      const crystal = scene.add.polygon(x, 358, [0, 20, 14, 0, 28, 20, 14, 40], [0x98e9ef, 0xb8caff, 0xe2c9f8][i]);
-      const card = scene.add.rectangle(x, 385, 178, 122, 0x22475f).setStrokeStyle(1, 0x588ca4)
-        .setScrollFactor(0)
-        .setInteractive({ useHandCursor: true })
-        .on("pointerover", () => card.setFillStyle(0x33647d))
-        .on("pointerout", () => card.setFillStyle(0x22475f))
-        .on("pointerup", confirm);
-      panel.add([card, crystal, label(scene, x, 401, name, 22, palette.text, true).setOrigin(0.5)]);
-    }
-  }
-
-  showRest(confirm: () => void): void {
-    const panel = this.dialog("教学楼休息站", "选择一项整备。当前选项为占位。", 244);
+  showRest(confirm: () => void, stats: () => void): void {
+    const panel = this.dialog("教学楼休息站", "检查本局属性，接听通讯后前往断裂走廊。", 244);
     panel.add([
-      this.fixedButton(473, 152, "检查补给", confirm, true),
-      this.fixedButton(640, 152, "整理装备", confirm),
-      this.fixedButton(807, 152, "校准终端", confirm),
+      this.fixedButton(547, 158, "接听通讯", confirm, true),
+      this.fixedButton(733, 158, "角色属性", stats),
     ]);
   }
 
@@ -128,7 +111,7 @@ export class ExpeditionHud {
   showResult(title: string, description: string, restart: () => void, menu: () => void): void {
     const panel = this.dialog(title, description, 244);
     panel.add([
-      this.fixedButton(547, 158, "从入口重开", restart),
+      this.fixedButton(547, 158, "重新出勤", restart),
       this.fixedButton(733, 158, "返回主菜单", menu, true),
     ]);
   }

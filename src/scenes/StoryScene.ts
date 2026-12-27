@@ -1,3 +1,4 @@
+import type { ExpeditionRun } from "../upgrades/ExpeditionRun";
 import Phaser from "phaser";
 import { floatingSchool } from "../config/floatingSchool";
 import { storyTextures } from "../core/assets";
@@ -17,7 +18,7 @@ const backgrounds = {
   schoolEntrance: floatingSchool.entrance.texture,
   stableNode: floatingSchool.stable.texture,
 };
-type StoryStart = { section?: keyof typeof schoolScripts; health?: number; music?: SchoolMusic; stableReturn?: Point };
+type StoryStart = { section?: keyof typeof schoolScripts; run?: ExpeditionRun; music?: SchoolMusic; stableReturn?: Point };
 
 export class StoryScene extends Phaser.Scene {
   private dialogue!: StoryDialogue;
@@ -25,7 +26,7 @@ export class StoryScene extends Phaser.Scene {
   private schoolMusic?: SchoolMusic;
   private background?: Phaser.GameObjects.Image;
   private script: readonly StoryEvent[] = chapterOne;
-  private health?: number;
+  private run?: ExpeditionRun;
   private stableReturn?: Point;
   private nextIndex = 0;
   private glyphs: string[] | null = null;
@@ -37,9 +38,9 @@ export class StoryScene extends Phaser.Scene {
     super(sceneKeys.story);
   }
 
-  init({ section, health, music, stableReturn }: StoryStart = {}): void {
+  init({ section, run, music, stableReturn }: StoryStart = {}): void {
     this.script = section ? schoolScripts[section] : chapterOne;
-    this.health = health;
+    this.run = run;
     this.stableReturn = stableReturn;
     this.schoolMusic = music;
   }
@@ -133,7 +134,7 @@ export class StoryScene extends Phaser.Scene {
           this.schoolMusic = undefined;
           this.scene.start(sceneKeys.floatingSchool, {
             stage: event.destination === "stableNode" ? "stable" : "corridor",
-            health: this.health,
+            run: this.run,
             music,
             stableReturn: this.stableReturn,
           });

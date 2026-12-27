@@ -6,6 +6,7 @@ import type { GameEvents } from "../core/GameEvents";
 import { Health } from "../core/Health";
 
 export class TrainingDummy implements Damageable {
+  readonly meleeRadius = Math.min(config.dummy.body.width, config.dummy.body.height) / 2;
   readonly collider: Phaser.GameObjects.Zone;
   private readonly sprite: Phaser.GameObjects.Image;
   private readonly fill: Phaser.GameObjects.Rectangle;
@@ -27,8 +28,8 @@ export class TrainingDummy implements Damageable {
     this.updateHealth();
   }
 
-  reset(): void {
-    this.healthPool = new Health(config.dummy.maxHealth);
+  reset(max = this.health.max): void {
+    this.healthPool = new Health(max);
     this.flashRemaining = 0;
     this.sprite.clearTint().setAlpha(1);
     this.updateHealth();

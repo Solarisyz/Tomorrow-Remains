@@ -1,92 +1,69 @@
+import type { Point } from "../core/contracts";
+import { PerfectDodgeEffect } from "./PerfectDodgeEffect";
+import { HitEffects } from "./HitEffects";
 import { PlayerImpact } from "./PlayerImpact";
 import { SkillEffects } from "./SkillEffects";
 import { skillPose } from "../player/SkillPose";
 import { TipTrail } from "./SwordTrail";
 import type Phaser from "phaser";
 import { combatConfig } from "../config/combat";
-import type { Point } from "../core/contracts";
-import { attackPose } from "../player/AttackPose";
+import { flashThrust } from "../weapons/longswordAttacks";
+import { attackPose, flashPose, fromFlash } from "../player/AttackPose";
 import type { PlaceholderPlayer } from "../player/PlaceholderPlayer";
 import type { WeaponMount } from "../weapons/WeaponMount";
 import type { CombatController } from "./CombatController";
 
-const colors = [0x69edff, 0x9e9aff, 0xffbf62];
-
 export class CombatFeedback {
   readonly playerImpact: PlayerImpact;
+  private readonly perfect: PerfectDodgeEffect;
   private readonly effects: SkillEffects;
   private readonly tipTrail = new TipTrail();
   private readonly trail: Phaser.GameObjects.Graphics;
-  private readonly impact: Phaser.GameObjects.Graphics;
-  private readonly damage: Phaser.GameObjects.Text;
-  private hitTime = 0;
-  private heavy = false;
+  readonly impacts: HitEffects;
 
   constructor(scene: Phaser.Scene) {
     this.effects = new SkillEffects(scene);
+    this.perfect = new PerfectDodgeEffect(scene);
     this.playerImpact = new PlayerImpact(scene);
     this.trail = scene.add.graphics().setDepth(4);
-    this.impact = scene.add.graphics().setDepth(5);
-    this.damage = scene.add.text(0, 0, "", {
-      fontFamily: "Consolas, monospace", fontStyle: "bold", fontSize: "26px",
-      stroke: "#101927", strokeThickness: 4,
-    }).setOrigin(0.5).setDepth(6);
+    this.impacts = new HitEffects(scene);
   }
 
-  hit(point: Point, amount: number, heavy: boolean): void {
-    this.hitTime = 0;
-    this.heavy = heavy;
-    this.impact.setPosition(point.x, point.y - 12);
-    this.damage.setPosition(point.x + 46, point.y - 30).setText(`−${amount}`)
-      .setColor(heavy ? "#ffce78" : "#d6fbff").setScale(heavy ? 1.3 : 1).setAlpha(1);
+  startPerfect(combat: CombatController, player: PlaceholderPlayer, source: Point) {
+    // 接触发生于本帧常规渲染之后，顿帧前立刻显示压身姿势和来向闪光。
+    player.syncVisual(combat.facing, undefined, combat.elapsed / combatConfig.dodgeDuration, 0);
+    this.perfect.start(player, source);
   }
 
   cancelSwing(): void {
     this.tipTrail.reset();
     this.trail.clear();
     this.effects.clearTrails();
+    this.perfect.reset();
   }
 
   reset(): void {
     this.cancelSwing();
-    this.clearImpact();
-  }
-
-  private clearImpact(): void {
-    this.impact.clear();
-    this.damage.setText("");
-  }
-
-  private updateImpact(dt: number): void {
-    if (!this.damage.text) return;
-    this.hitTime += dt;
-    const t = this.hitTime / 0.55;
-    this.damage.setY(this.impact.y - 18 - 58 * t).setAlpha(Math.min(1, 2 - 2 * t));
-    const g = this.impact.clear();
-    if (t >= 1) return this.clearImpact();
-    if (t > 0.55) return;
-    const color = this.heavy ? colors[2] : colors[0];
-    const r = (this.heavy ? 85 : 48) * Math.sqrt(t * 2);
-    g.lineStyle(2, color, 1 - t * 1.8);
-    if (this.heavy) g.strokeCircle(0, 0, r);
-    for (let i = 0; i < 10; i++) {
-      const x = Math.cos(i * Math.PI / 5) * r;
-      const y = Math.sin(i * Math.PI / 5) * r;
-      const length = i % 2 ? 0.75 : 1.1;
-      g.lineBetween(x * 0.55, y * 0.55, x * length, y * length);
-    }
+    this.impacts.reset();
   }
 
   update(dt: number, combat: CombatController, player: PlaceholderPlayer, weapon: WeaponMount): void {
-    this.updateImpact(dt);
+    this.impacts.update(dt);
     const { attack, elapsed, facing, comboIndex } = combat;
-    const pose = attack && attackPose(comboIndex, elapsed, attack.activeStart, attack.activeEnd, attack.totalDuration, facing);
+    let pose = attack && (combat.flashing
+      ? flashPose(elapsed, attack.activeStart, attack.activeEnd, attack.totalDuration)
+      : attackPose(comboIndex, elapsed, attack.activeStart, attack.activeEnd, attack.totalDuration, facing));
+    if (attack && pose && combat.flashExit !== undefined && elapsed < attack.activeStart) {
+      const { activeStart, activeEnd, totalDuration } = flashThrust;
+      const last = flashPose(combat.flashExit, activeStart, activeEnd, totalDuration);
+      if (last) pose = fromFlash(last, pose, elapsed / attack.activeStart, facing);
+    }
     const dodgeProgress = combat.dodgeDirection ? elapsed / combatConfig.dodgeDuration : undefined;
     const age = this.effects.advance(dt, combat);
     const motion = skillPose(combat.skills.cast, combat.skills.lastAim, age, player.character);
     const blade = motion?.blade ?? facing;
-    player.syncVisual(blade, motion?.pose ?? pose, dodgeProgress);
-    if ((comboIndex === 1 && pose?.column === 1) || (motion?.pose.dash && motion.pose.column === 1)) {
+    player.syncVisual(blade, motion?.pose ?? pose, dodgeProgress, combat.perfectProgress);
+    if (((comboIndex === 1 || pose?.dash) && pose?.column === 1) || (motion?.pose.dash && motion.pose.column === 1)) {
       player.alignThrust(blade);
     }
     weapon.sprite.setVisible(dodgeProgress === undefined);
@@ -96,11 +73,23 @@ export class CombatFeedback {
     player.sprite.setAlpha(combat.isInvulnerable ? 0.81 + 0.12 * Math.cos(elapsed * 60)
       : 1);
     this.playerImpact.update(dt, player, weapon, combat);
+    this.perfect.update(player, combat.perfectProgress);
     if (!attack) return this.tipTrail.reset();
 
     const progress = Math.min(1, Math.max(0, (elapsed - attack.activeStart) / (attack.activeEnd - attack.activeStart)));
     const recovery = Math.max(0, (elapsed - attack.activeEnd) / (attack.totalDuration - attack.activeEnd || 1));
     const windup = Math.min(1, elapsed / (attack.activeStart || 1));
     this.tipTrail.render(g, weapon.tip, facing, comboIndex, windup, progress, recovery);
+    if (combat.flashing) {
+      // 追光紧贴剑尖，长尾向后收束。向上刺时光带随剑放到人物背面。
+      g.setDepth(weapon.sprite.depth < 2 ? 1.8 : 4);
+      const fade = Math.min(1, progress * 5) * Math.max(0, 1 - recovery * 2.8);
+      for (const side of [-1, 1]) {
+        const tip = Math.min(1, progress * 2.5) * 28;
+        const y = side * (9 + 11 * progress);
+        g.fillStyle(0x53ffd9, 0.42 * fade).fillTriangle(tip, 0, -120, y, -45, y * 0.22);
+        g.lineStyle(1.6, 0xe2fff1, fade).lineBetween(-95, y, tip, 0);
+      }
+    }
   }
 }

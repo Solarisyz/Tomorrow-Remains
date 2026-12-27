@@ -162,7 +162,7 @@ for (const id of ["dash", "spin", "wave", "boost"] as const)
       }
     });
   }
-it("V10 双栏满级后只剩两个有效替换，取消无损失", () => {
+it("V10 两栏二级仍能抽到升级卡，取消替换无损失", () => {
   const { run: r } = setup();
   for (const id of ["spin", "dash", "spin"] as const) {
     r.clear(r.stage);
@@ -170,7 +170,7 @@ it("V10 双栏满级后只剩两个有效替换，取消无损失", () => {
     r.depart(r.offerId);
   }
   r.clear(4);
-  expect(r.choices).toEqual(["wave", "boost"]);
+  expect(r.choices).toEqual(["dash", "spin", "wave"]);
   expect(r.choose(r.offerId, { id: "wave" })).toBe(false);
   expect(r.choose(r.offerId, { id: "wave", slot: 1 })).toBe(true);
   expect(r.slots[1]?.level).toBe(1);
@@ -397,14 +397,15 @@ it("首段只击退，二段不打断，第三段只硬直", () => {
   ]);
 });
 
-it.each(["spin", "wave", "dash"] as const)("%s 单次施法只触发一次受击反馈", id => {
+it.each(["spin", "wave", "dash"] as const)("%s 仅造成伤害，无击退与硬直", id => {
   const { step, target } = setup(id);
   if (id === "dash") target.position.x = 20;
   const knockback = vi.fn();
   Object.assign(target, { knockback });
   step(0, false, true);
   for (let i = 0; i < 40; i++) step(0.02);
-  expect(knockback.mock.calls).toEqual([[origin, id === "spin" ? skills.spin.push : 12, 0.16]]);
+  expect(target.health.current).toBe(1000 - Math.round(24 * skills[id].power[0]));
+  expect(knockback).not.toHaveBeenCalled();
 });
 
 it("致命一击不再启动击退", () => {

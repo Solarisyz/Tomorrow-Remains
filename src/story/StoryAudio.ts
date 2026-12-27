@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { audioMix } from "../core/AudioMix";
 import openingAirUrl from "../assets/audio/story/opening-air.mp3";
 import schoolBellUrl from "../assets/audio/story/school-bell.mp3";
 import campusAfternoonUrl from "../assets/audio/story/campus-afternoon.mp3";
@@ -58,6 +59,7 @@ export class StoryAudio {
     if (this.scene.sound.locked || !this.scene.cache.audio.exists(key)) return;
 
     const sound = this.scene.sound.add(key, config);
+    audioMix.attach(sound, key === tracks.music.key ? "music" : "effects", config.volume ?? 1);
     this.playing.add(sound);
     if (!config.loop) sound.once(Phaser.Sound.Events.COMPLETE, () => this.release(sound));
     if (sound.play()) return sound;
@@ -65,9 +67,10 @@ export class StoryAudio {
   }
 
   private fade(sound: Phaser.Sound.BaseSound | undefined, volume: number, duration: number, onComplete?: () => void): void {
-    if (sound && "volume" in sound) {
-      this.scene.tweens.killTweensOf(sound);
-      this.scene.tweens.add({ targets: sound, volume, duration, onComplete });
+    if (sound) {
+      const fader = audioMix.fader(sound);
+      this.scene.tweens.killTweensOf(fader);
+      this.scene.tweens.add({ targets: fader, volume, duration, onComplete });
     }
   }
 

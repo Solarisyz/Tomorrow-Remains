@@ -8,7 +8,7 @@ import { hitPose } from "../player/HitReaction";
 export class PlayerImpact {
   private readonly sparks: Phaser.GameObjects.Graphics;
   private recovery?: Phaser.GameObjects.Image;
-  private impact?: { aim: Point; time: number; shieldOnly: boolean; fullPose: boolean };
+  private impact?: { aim: Point; time: number; shieldOnly: boolean; absorbed: boolean; fullPose: boolean };
 
   constructor(scene: Phaser.Scene) {
     this.sparks = scene.add.graphics().setDepth(5);
@@ -16,8 +16,8 @@ export class PlayerImpact {
 
   get active() { return !!this.impact; }
 
-  start(aim: Point, player: PlaceholderPlayer, weapon: WeaponMount, combat: CombatController, shieldOnly: boolean) {
-    this.impact = { aim, time: 0, shieldOnly, fullPose: !shieldOnly };
+  start(aim: Point, player: PlaceholderPlayer, weapon: WeaponMount, combat: CombatController, shieldOnly: boolean, absorbed: boolean) {
+    this.impact = { aim, time: 0, shieldOnly, absorbed, fullPose: !shieldOnly };
     this.update(0, player, weapon, combat);
   }
 
@@ -69,7 +69,10 @@ export class PlayerImpact {
     const fade = 1 - p;
     const radius = Math.sqrt(p) * 29;
     g.fillStyle(color, 0.42 * fade).fillCircle(x, y, 17 * (1 - p));
-    if (shieldOnly) g.lineStyle(3, color, 1 - p).strokeCircle(player.position.x, player.position.y - 36, 37 + radius * 0.4);
+    if (impact.absorbed) {
+      g.lineStyle(3, 0x48bcff, fade).strokeCircle(player.position.x, player.position.y - 36, 37 + radius * 0.4)
+        .lineStyle(1.5, 0xb9fbff, fade).strokeCircle(player.position.x, player.position.y - 36, 27 + radius * 0.5);
+    }
     for (let i = 0; i < 8; i++) {
       const angle = Math.atan2(aim.y, aim.x) + i * Math.PI / 4;
       const dx = Math.cos(angle), dy = Math.sin(angle);

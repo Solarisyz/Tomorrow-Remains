@@ -1,11 +1,14 @@
-import { attributes, coins, goods, skillIds, type Attribute, type Good, type Skill } from "../config/build";
+import { attributes, coins, goods, skills, skillIds, mutationChance, type Mutation, type Level, type Attribute, type Good, type Skill } from "../config/build";
+import { affinity, maxRank, paths, tuning, type Path, type Ranks } from "../config/resonance";
 import type { DamageResolver } from "../combat/DamageResolver";
 import { Health } from "../core/Health";
 import { PlayerStats, type Changes } from "../player/PlayerStats";
 
 export interface Equipped {
   id: Skill;
-  level: 1 | 2;
+  level: Level;
+  mutation?: Mutation;
+  charges?: number;
   remaining: number;
   total: number;
 }
@@ -13,15 +16,21 @@ type Phase = "opening" | "battle" | "reward" | "shop" | "boss" | "ended";
 export interface Selection {
   id: Skill;
   slot?: number;
+  mutation?: Mutation;
 }
 
 export class RunState {
   readonly stats = new PlayerStats();
+  private levels: Readonly<Ranks> = { blade: 0, star: 0, shade: 0 };
+  get ranks() { return this.levels; }
+  private pending = false;
+  get canAttune() { return this.phase === "shop" && this.pending; }
   readonly hp = new Health(this.stats.value.hp);
   readonly slots: (Equipped | undefined)[] = [undefined, undefined];
   private readonly elites = new Set<string>();
   private serial = 0;
   shield = 0;
+  shieldRemaining = 0;
   gold = 0;
   stage = 1;
   phase: Phase = "opening";
@@ -35,8 +44,27 @@ export class RunState {
     return [this.runId, this.stage, this.phase, this.serial].join("/");
   }
 
-  constructor(private readonly random = Math.random) {
-    this.choices = this.draw();
+  constructor(private readonly random = Math.random, readonly openingGift = false) {
+    this.choices = openingGift
+      ? paths.map(path => this.sample(skillIds.filter(id => affinity[id] === path), 1)[0])
+      : this.draw();
+  }
+
+  cooldown(id: Skill, level: Level) {
+    return skills[id].cd[level - 1] * (1 - this.stats.value.cdr);
+  }
+
+  protected setRanks(levels: Ranks) {
+    this.levels = Object.freeze({ ...levels });
+    this.stats.set("resonance", levels.blade >= 2 ? { haste: tuning.quake.haste } : {});
+  }
+
+  attune(offer: string, path: Path) {
+    if (!this.canAttune || offer !== this.offerId || !paths.includes(path) || this.levels[path] >= maxRank) return false;
+    this.setRanks({ ...this.levels, [path]: this.levels[path] + 1 });
+    this.pending = false;
+    this.serial++;
+    return true;
   }
 
   receiveDamage(resolver: DamageResolver, damage: number, sourceId: string) {
@@ -60,22 +88,33 @@ export class RunState {
   }
 
   private draw() {
-    const upgrades = this.slots.flatMap((s) => (s?.level === 1 ? [s.id] : []));
-    const unused = skillIds.filter((id) => !this.slots.some((s) => s?.id === id));
-    return [...upgrades, ...this.sample(unused, 3 - upgrades.length)];
+    // 每个已满级且未突变的技能独立掷一次。候选随报价保存，返回或换栏不会重抽。
+    const owned = this.slots.flatMap(s => {
+      if (!s || s.mutation) return [];
+      return s.level < 3 || this.random() < mutationChance ? [s.id] : [];
+    });
+    const unused = skillIds.filter(id => !this.slots.some(s => s?.id === id));
+    return [...owned, ...this.sample(unused, 3 - owned.length)];
   }
 
-  private equip({ id, slot }: Selection) {
-    const index = this.slots.findIndex((s) => s?.id === id);
-    if (index >= 0) {
-      const old = this.slots[index]!;
-      if (old.level === 2) return false;
-      old.level = 2;
+  private equip({ id, slot, mutation }: Selection) {
+    const old = this.slots.find(s => s?.id === id);
+    if (old) {
+      if (old.mutation) return false;
+      if (old.level === 3) {
+        if (mutation !== "a" && mutation !== "b") return false;
+        old.mutation = mutation;
+      } else {
+        if (mutation !== undefined) return false;
+        old.level = old.level === 1 ? 2 : 3;
+      }
     } else {
+      if (mutation !== undefined) return false;
       const free = this.slots.indexOf(undefined);
       const dest = free >= 0 ? free : slot;
       if (dest !== 0 && dest !== 1) return false;
-      this.slots[dest] = { id, level: 1, remaining: 0, total: 0 };
+      const level = this.slots[dest]?.level === 3 ? 2 : 1;
+      this.slots[dest] = { id, level, remaining: 0, total: 0 };
     }
     return true;
   }
@@ -98,8 +137,11 @@ export class RunState {
       this.apply({ [choice]: value }, choice === "hp" ? value : 0);
     }
     this.serial++;
-    if (this.phase === "opening") this.phase = "battle";
-    else {
+    if (this.phase === "opening") {
+      if (this.openingGift && typeof choice === "object") this.setRanks({ ...this.levels, [affinity[choice.id]]: 1 });
+      this.phase = "battle";
+    } else {
+      this.pending = true;
       this.phase = "shop";
       this.restock();
       this.choices = this.draw();
@@ -132,7 +174,7 @@ export class RunState {
       case "large":
         return this.hp.state.current < this.hp.state.max;
       case "chip":
-        return this.slots.some((s) => s?.level === 1);
+        return this.slots.some(s => s && s.level < 3);
       case "cooling":
         return this.stats.preview(goods.cooling[2]).cdr > this.stats.value.cdr;
       case "ticket":
@@ -154,7 +196,7 @@ export class RunState {
     if (offer !== this.offerId || !this.available(item)) return false;
     if (item === "ticket" || item === "chip") {
       if (!selection || !this.choices.includes(selection.id)) return false;
-      if (item === "chip" && !this.slots.some((s) => s?.id === selection.id)) return false;
+      if (item === "chip" && !this.slots.some(s => s?.id === selection.id && s.level < 3)) return false;
       if (!this.equip(selection)) return false;
       this.choices = this.draw();
     } else {
@@ -175,9 +217,7 @@ export class RunState {
   }
   clear(stage: number) {
     if (this.phase !== "battle" || this.stage !== stage || !this.hp.state.current) return false;
-    this.stats.advance(Infinity);
-    this.shield = 0;
-    this.hp.resize(this.stats.value.hp);
+    this.resetEncounter();
     this.phase = "reward";
     this.gold += coins.clear;
     this.choices = this.draw();
@@ -199,12 +239,17 @@ export class RunState {
   }
   resetEncounter() {
     this.stats.advance(Infinity);
-    this.shield = 0;
-    for (const s of this.slots) if (s) s.total = s.remaining = 0;
+    this.hp.resize(this.stats.value.hp);
+    this.shield = this.shieldRemaining = 0;
+    for (const s of this.slots) if (s) {
+      s.total = s.remaining = 0;
+      delete s.charges;
+    }
   }
 
   depart(offer: string) {
     if (this.phase !== "shop" || offer !== this.offerId) return;
+    this.pending = false;
     this.sold.clear();
     this.stock = [];
     this.choices = [];

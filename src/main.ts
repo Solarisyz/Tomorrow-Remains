@@ -9,7 +9,7 @@ import { FloatingSchoolScene } from "./scenes/FloatingSchoolScene";
 import { AcademyScene } from "./scenes/AcademyScene";
 import { GameScene } from "./scenes/GameScene";
 import { UIScene } from "./scenes/UIScene";
-import { bindMasterVolume } from "./ui/masterVolume";
+import { bindVolumeControls } from "./ui/masterVolume";
 import "./style.css";
 
 const { width, height } = config.viewport;
@@ -27,10 +27,10 @@ export const game = new Phaser.Game({
   scene: [BootScene, StoryScene, MissionScene, MenuScene, GameScene, UIScene, AcademyScene, SkyGardenScene, FloatingSchoolScene],
 });
 
-const unbindMasterVolume = bindMasterVolume(game.sound);
-game.events.once(Phaser.Core.Events.DESTROY, unbindMasterVolume);
+const unbindVolumeControls = bindVolumeControls();
+game.events.once(Phaser.Core.Events.DESTROY, unbindVolumeControls);
 
 if (import.meta.hot) import.meta.hot.dispose(() => {
-  unbindMasterVolume();
+  unbindVolumeControls();
   game.destroy(true);
 });

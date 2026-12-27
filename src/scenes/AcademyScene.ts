@@ -53,7 +53,7 @@ export class AcademyScene extends Phaser.Scene {
     this.waveIndex = 0;
     this.elapsed = 0;
     this.graceUntil = 0;
-    this.run = this.carrying ?? new RunState();
+    this.run = this.carrying ?? new RunState(Math.random, true);
     this.carrying = undefined;
     const { x, y, width, height } = academy.bounds;
     this.physics.world.setBounds(x, y, width, height);
@@ -69,14 +69,9 @@ export class AcademyScene extends Phaser.Scene {
     this.physics.add.collider(this.player.collider, this.robots);
     this.physics.add.collider(this.robots, this.robots);
     this.inputManager = new InputManager(this);
-    const damage = new DamageResolver(Math.random,hit=>{
+    const damage = new DamageResolver(Math.random, (hit, position) =>{
       this.events.emit("combat:hit",hit);
-      if (hit.kind === "enemy" || !hit.applied) return;
-      const target=this.enemies.find(e=>e.id===hit.targetId);
-      if (target) {
-        this.view.hitStop.request(hit);
-        this.view.feedback.hit(target.position,hit.applied,hit.critical || hit.segment===3);
-      }
+      this.view.confirmHit(hit, position);
     });
     this.combat = new CombatController(academyAttacks,this.run,damage,true);
     this.combat.skills.blocked = p => !this.physics.world.bounds.contains(p.x,p.y);
@@ -129,7 +124,9 @@ export class AcademyScene extends Phaser.Scene {
     const dt = Math.min(delta/1000,combatConfig.maxDelta);
     const step = this.combat.dodgeDirection || this.combat.skills.cast?.id === "dash"
       ? world.stepsLastFrame/world.fps : dt;
+    const hp = this.health.state.current;
     this.combat.update(step,input,this.player.position,this.enemies);
+    if (hp !== this.health.state.current) this.hud.showHealth(this.health.state);
     this.view.render(this.player,this.weapon,input,dt);
     if (this.elapsed < this.graceUntil && !this.view.feedback.playerImpact.active) this.player.sprite.setAlpha(.68);
     if (this.phase !== "combat") return;
@@ -139,7 +136,7 @@ export class AcademyScene extends Phaser.Scene {
       if (enemy.health.current === 0) continue;
       alive++;
       const damage = enemy.update(this.elapsed, this.player.position);
-      if (damage > 0 && !this.combat.isInvulnerable && this.elapsed >= this.graceUntil) this.damagePlayer(damage, enemy.id, enemy.position);
+      if (damage > 0 && this.elapsed >= this.graceUntil) this.damagePlayer(damage, enemy.id, enemy.position);
       if (this.health.state.current === 0) return;
     }
     if (alive !== this.remaining) {
@@ -194,10 +191,13 @@ export class AcademyScene extends Phaser.Scene {
   }
 
   private damagePlayer(damage: number, sourceId: string, source: Point): void {
-    const result = this.run.receiveDamage(this.combat.damage, damage, sourceId);
+    const defense = this.view.evadeContact(this.player, source);
+    if (defense === "counter" || defense === "perfect") this.hud.showHealth(this.health.state);
+    if (defense !== "exposed") return;
+    const result = this.combat.receiveDamage(damage, sourceId, this.player.position);
     if (!result || !(result.applied || result.absorbed)) return;
     this.graceUntil = this.elapsed + academy.playerDamageGraceMs;
-    this.view.receiveHit(source, this.player, this.weapon, result.applied === 0);
+    this.view.receiveHit(source, this.player, this.weapon, result);
     this.hud.showHealth(result.health);
     if (result.defeated) this.finish("defeat");
   }
@@ -225,6 +225,7 @@ export class AcademyScene extends Phaser.Scene {
     this.paused = !this.paused;
     if (this.paused) {
       this.freeze();
+      this.view.silence();
       this.tweens.pauseAll();
       this.hud.showOverlay("pause");
     } else {
@@ -232,11 +233,7 @@ export class AcademyScene extends Phaser.Scene {
       this.panel.hide();
       this.hud.hideOverlay();
       this.tweens.resumeAll();
-      const direction = this.combat.dodgeDirection;
-      if (direction) {
-        const speed = this.run.stats.value.speed * combatConfig.dodgeSpeedMultiplier;
-        this.player.body.setVelocity(direction.x * speed, direction.y * speed);
-      }
+      this.player.resumeDodge();
       const velocity = this.combat.skills.movement?.velocity;
       if (velocity) this.player.body.setVelocity(velocity.x,velocity.y);
       this.physics.world.resume();

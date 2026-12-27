@@ -6,7 +6,7 @@ import type { GardenBattlefield } from "../levels/GardenBattlefield";
 import { GardenAttackCadence } from "./GardenAttackCadence";
 import { GardenAwareness } from "./GardenAwareness";
 import { GardenMonster } from "./GardenMonster";
-import { GardenSporeVolleys } from "./GardenSporeVolleys";
+import { GardenSporeVolleys, type GardenHit } from "./GardenSporeVolleys";
 
 export class SchoolEncounter {
   private phase: "warning" | "fight" | "clearing" = "warning";
@@ -26,7 +26,6 @@ export class SchoolEncounter {
     walls: Phaser.Physics.Arcade.StaticGroup,
     private readonly map: GardenBattlefield,
     private readonly showStatus: (status: string) => void,
-    private readonly onHit: (at: Point, damage: number) => void,
     private readonly playerPosition: () => Point,
   ) {
     this.group = scene.physics.add.group();
@@ -40,7 +39,7 @@ export class SchoolEncounter {
     return this.monsters.filter(monster => !monster.defeated && this.map.lineClear(origin, monster.position));
   }
 
-  update(time: number, hurt: (damage: number) => void): boolean {
+  update(time: number, hurt: GardenHit): boolean {
     this.time = time;
     if (this.phase === "warning") {
       if (time >= this.deadline) this.spawn();
@@ -104,7 +103,8 @@ export class SchoolEncounter {
     this.awareness = new GardenAwareness();
     this.monsters = this.waves[this.wave].flatMap((spawns, group) => spawns.map(([kind, x, y], index) => {
       const monster = new GardenMonster(this.scene, `${this.wave}-${group}-${index}`, kind, { x, y },
-        index, this.clock, group, this.onHit, this.playerPosition);
+        index, this.clock, group,
+        () => this.awareness.alert(group, this.time), this.playerPosition);
       this.group.add(monster.collider);
       return monster;
     }));
