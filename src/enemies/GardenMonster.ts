@@ -10,6 +10,8 @@ import { Health } from "../core/Health";
 import { normalize } from "../core/inputState";
 import { attackContact, attackPathPoint, type GardenAttackPath } from "../levels/gardenAttackPath";
 import type { GardenBattlefield } from "../levels/GardenBattlefield";
+import { ShardfangMotion } from "./ShardfangMotion";
+import { beastAnchor, beastPixels, beastScale, paintShardfang } from "./ShardfangArt";
 import { EnemyRecoil } from "./EnemyRecoil";
 import { gardenAttackFacing, gardenFacingVector, gardenMovementFacing, type GardenFacing } from "./gardenFacing";
 import { GardenIdleMotion } from "./GardenIdleMotion";
@@ -39,6 +41,7 @@ export class GardenMonster implements CombatTarget {
   private readonly spec: typeof gardenMonsters[GardenMonsterKind];
   private readonly art: typeof gardenMonsterArt[GardenMonsterKind];
   private readonly sprite: Phaser.GameObjects.Image;
+  private readonly beast?: { motion: ShardfangMotion; texture: Phaser.Textures.CanvasTexture };
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private readonly marks: Phaser.GameObjects.Graphics;
   private readonly bar: Phaser.GameObjects.Graphics;
@@ -80,6 +83,14 @@ export class GardenMonster implements CombatTarget {
     this.marks = scene.add.graphics().setDepth(-2);
     this.bar = scene.add.graphics().setDepth(5);
     const time = clock();
+    if (kind === "s") {
+      const key = "shardfang-" + Phaser.Utils.String.UUID();
+      const texture = scene.textures.createCanvas(key, beastPixels, beastPixels);
+      if (!texture) throw new Error("无法创建晶爪兽动作贴图");
+      this.beast = { motion: new ShardfangMotion(at, time, phase), texture };
+      this.sprite.setTexture(key).setOrigin(0.5, beastAnchor).setScale(beastScale);
+      this.sprite.once(Phaser.GameObjects.Events.DESTROY, () => scene.textures.remove(key));
+    }
     this.idle = new GardenIdleMotion(kind, at, time);
     this.lastUpdateAt = time;
     this.lastWindupAt = time;
@@ -356,6 +367,7 @@ export class GardenMonster implements CombatTarget {
   private setFacing(facing: GardenFacing): void {
     if (facing === this.facing) return;
     this.facing = facing;
+    if (this.beast) return;
     if (facing === "down" || facing === "up") {
       this.sprite.setFrame(facing === "down" ? "front" : "back").setFlipX(false);
     } else {
@@ -465,7 +477,26 @@ export class GardenMonster implements CombatTarget {
     const { x, y } = this.position;
     const action = this.action;
     const { color, windupMs } = this.spec;
-    const floating = this.kind === "s" ? 1 : 9 + Math.sin(time / 185 + this.phase) * 3;
+    if (this.beast) {
+      const { texture, motion } = this.beast;
+      if (action.phase === "dead" || action.phase === "release") return;
+      const stage = this.recoil.stunned ? "stun" : action.phase;
+      const elapsed = "started" in action ? time - action.started : 0;
+      const duration = action.phase === "lunge" ? action.attack.path.length * 1000 / action.attack.speed : 1;
+      const pose = motion.sample(time, this.position, stage,
+        elapsed, this.attackDirection, duration);
+      if (action.phase === "windup") this.drawWarning(action.attack, Math.min(1, elapsed / windupMs));
+      paintShardfang(texture.context, pose);
+      texture.refresh();
+      this.sprite.setPosition(x, y + 3);
+      const hurt = 1 - (time - this.hurtAt) / gardenMonsterAction.hurtMs;
+      if (hurt > 0) this.sprite.setTintFill(hurt > 0.5 ? 0xfffbec : 0xffdabb);
+      else this.sprite.clearTint();
+      this.shadow.setPosition(x, y + 5).setScale(1 + pose.landing * 0.3 - pose.air * 0.22, 1 - pose.air * 0.35);
+      this.drawHealth(1 + pose.air * 6);
+      return;
+    }
+    const floating = 9 + Math.sin(time / 185 + this.phase) * 3;
     let lift = floating;
     let offset = 0;
     let stretchX = 1;
@@ -482,7 +513,7 @@ export class GardenMonster implements CombatTarget {
       const progress = Phaser.Math.Clamp((time - action.started) / windupMs, 0, 1);
       this.drawWarning(action.attack, progress);
       lift *= 1 - progress * 0.55;
-      offset = -progress * (this.kind === "s" ? 10 : 6);
+      offset = -progress * 6;
       stretchX += progress * (this.kind === "b" ? -0.24 : 0.14);
       stretchY -= progress * (this.kind === "d" ? 0.36 : 0.23);
       this.marks.fillStyle(color, 0.28 + progress * 0.35).fillCircle(x, y, 9 + progress * 7);
@@ -491,7 +522,7 @@ export class GardenMonster implements CombatTarget {
       if (action.phase === "release" && action.slam) this.drawWarning(action.slam, 1);
       lift += this.kind === "d" ? 7 : 2;
       stretchX = this.kind === "b" ? 1.25 : 1.10;
-      stretchY = this.kind === "s" ? 0.80 : 1.13;
+      stretchY = 1.13;
       this.sprite.setTint(this.kind === "b" ? 0xfbd5ff : 0xffe8bc);
     } else {
       this.sprite.clearTint();
@@ -511,6 +542,11 @@ export class GardenMonster implements CombatTarget {
     const scale = this.art.scale / gardenMonsterTextureScale;
     this.sprite.setPosition(x + offset * this.attackDirection.x, y + 5 - lift + offset * this.attackDirection.y)
       .setScale(scale * stretchX, scale * stretchY);
+    this.drawHealth(lift);
+  }
+
+  private drawHealth(lift: number) {
+    const { x, y } = this.position;
     const { current, max } = this.health;
     const yBar = y - lift - this.art.barOffset;
     this.bar.clear().fillStyle(0x153852, 0.9).fillRoundedRect(x - 20, yBar, 40, 6, 3);

@@ -125,7 +125,7 @@
 | [garden-sky.png](../src/assets/levels/garden-sky.png)，`garden-sky` | 1672 × 941，OpenAI 内置图像生成工具参考用户提供的[空中庭院背景](../art/reference/background/04-garden.png)绘制。提示要求从斜俯视呈现下方晴海市、蓝色海岸、云和日光，留出关卡平台叠绘空间 |
 | [空中庭院背景](../art/reference/background/04-garden.png)，`garden-view` | 1672 × 941，用户提供的背景参考，用于主菜单 |
 | [garden-drifter-views.png](../src/assets/levels/garden-drifter-views.png)，`garden-drifter-views` | 浮游体四向用图，来自 [m1 三视图](../art/reference/monsters/m1)，原生侧面朝右 |
-| [garden-shardfang-views.png](../src/assets/levels/garden-shardfang-views.png)，`garden-shardfang-views` | 晶爪兽四向用图，采用 B-27 定稿的晶甲兽造型，原生侧面朝左 |
+| [garden-shardfang-views.png](../src/assets/levels/garden-shardfang-views.png)，`garden-shardfang-views` | 晶爪兽原四向图集，保留资源键。战斗中由 [ShardfangArt](../src/enemies/ShardfangArt.ts) 绘制，Codex 参照下列 m2 三视图用 Canvas 路径重绘躯干、四肢、镰甲、额晶、尾巴和悬浮背晶，无新增第三方素材 |
 | [garden-bellflower-views.png](../src/assets/levels/garden-bellflower-views.png)，`garden-bellflower-views` | 鸣铃花四向用图，来自 [m3 三视图](../art/reference/monsters/m3)，原生侧面朝左 |
 | `m02` 晶甲兽参考三视图（[正面](../art/reference/monsters/m2/Shardfang_B2_Front.png)、[侧面](../art/reference/monsters/m2/Shardfang_B2_Side.png)、[背面](../art/reference/monsters/m2/Shardfang_B2_Back.png)） | 正背面 1254 × 1254，侧面 1536 × 1024，RGB PNG。OpenAI 内置图像工具依据用户确认的 A1 概念绘制，统一低伏四足、楔形头部、分片肩甲、镂空晶核和两片悬浮背晶 |
 | [garden-monsters.png](../src/assets/levels/garden-monsters.png) | 初版正面立绘图集，保留作素材档案 |
@@ -145,7 +145,7 @@
 | [floating-school-corridor.png](../src/assets/levels/floating-school-corridor.png) | 断裂走廊、西翼至东翼的南侧通路 |
 | [floating-school-classroom.png](../src/assets/levels/floating-school-classroom.png) | 漂浮的教室陈设和窗外倒悬的晴海市 |
 | [floating-school-lab-closed.png](../src/assets/levels/floating-school-lab-closed.png) | 1672 × 941 PNG，入场底图。OpenAI 内置 ImageGen 在下列裂隙画面上保留传送台，补绘裂隙处的窗墙及地面 |
-| [floating-school-lab-teleporter.png](../src/assets/levels/floating-school-lab-teleporter.png) | 1672 × 941 PNG，实验区确认共鸣后与传送锚点同步淡入的裂隙图层。OpenAI 内置 ImageGen 基于[实验区底图](../src/assets/levels/floating-school-lab.png)局部编辑，将传送台移至裂隙正前方 |
+| [floating-school-lab-teleporter.png](../src/assets/levels/floating-school-lab-teleporter.png) | 1672 × 941 PNG，实验区确认奖励后与传送锚点同步淡入的裂隙图层。OpenAI 内置 ImageGen 基于[实验区底图](../src/assets/levels/floating-school-lab.png)局部编辑，将传送台移至裂隙正前方 |
 | [school-prism-guard-views.png](../src/assets/levels/school-prism-guard-views.png) | 2172 × 724 RGBA PNG，棱镜卫士正面、朝左侧面与背面。朝右镜像侧面，帧裁切、脚底支点和缩放见 [assets.ts](../src/core/assets.ts) |
 | [solace.mp3](../src/assets/audio/battle/solace.mp3)，`school-solace` | Scott Buckley 作曲的[《Solace》](https://www.scottbuckley.com.au/library/solace/)，用户提供的原始 MP3。教学楼入口按需加载，从休息站到通讯及三小关连续播放 |
 | [rapid5.mp3](../src/assets/audio/battle/rapid5.mp3) | PeriTune（むつき醒 / Sei Mutsuki）作曲的[《Rapid5》](https://peritune.com/blog/2021/03/15/rapid5/)，用户提供的原始 MP3。天台战开始时循环播放，暂停时同步暂停 |

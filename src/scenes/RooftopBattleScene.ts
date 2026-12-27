@@ -257,7 +257,7 @@ export class RooftopBattleScene extends Phaser.Scene {
   };
 
   private readonly restart = (event?: KeyboardEvent) => {
-    if (event?.repeat || this.phase === "leaving") return;
+    if (event?.repeat || this.phase === "won" || this.phase === "leaving") return;
     this.phase = "leaving";
     this.scene.restart(this.arrival);
   };

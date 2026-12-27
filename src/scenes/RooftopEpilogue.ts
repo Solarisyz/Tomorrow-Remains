@@ -92,7 +92,7 @@ export class RooftopEpilogue {
     }
   }
 
-  finish(retry: () => void, menu: () => void) {
+  finish(menu: () => void) {
     this.complete = true;
     this.skip.destroy();
     const scene = this.scene;
@@ -110,8 +110,7 @@ export class RooftopEpilogue {
     scene.tweens.add({ targets: chapter, alpha: 1, duration: 1050, delay: 1450, ease: "Sine.InOut" });
     scene.time.delayedCall(3550, () => {
       const controls = scene.add.container(0, 0, [
-        button(scene, 537, 592, 188, "从天台重试  [T]", retry),
-        button(scene, 743, 592, 188, "返回主菜单  [M]", menu, true),
+        button(scene, 640, 592, 188, "返回主菜单  [M]", menu, true),
       ]).setDepth(4).setAlpha(0);
       scene.tweens.add({ targets: controls, alpha: 1, duration: 450 });
     });

@@ -2,7 +2,7 @@ import config from "./game.json";
 
 export type Level = 1 | 2 | 3;
 export type Mutation = "a" | "b";
-export const mutationChance = 0.5;
+export const mutationChance = 0.75;
 
 // 冷却、伤害系数与判定尺寸按 Lv.1–3 排列。时序为前摇、生效、后摇（秒）。
 export const skills = {
@@ -107,8 +107,10 @@ export const goods = {
   attack: ["攻击模块 · 攻击 +3", 70, { atk: 3 }],
   life: ["生命模块 · 上限 +15", 70, { hp: 15 }],
   cooling: ["冷却模块 · 缩减 +7%", 80, { cdr: 0.07 }],
-  chip: ["升级芯片 · 指定技能", 130, {}],
-  ticket: ["技能抽取券", 130, {}],
+  chip: ["升级芯片 · 指定技能", 40, {}],
+  ticket: ["技能抽取券", 60, {}],
 } as const;
 export type Good = keyof typeof goods;
-export const coins = { clear: 30, reward: 100, elite: 20, refresh: 20 };
+export const coins = { clear: 40, reward: 60, elite: 20, refresh: 20 };
+
+export const rewardWeights = { gold: 30, attribute: 30, skill: 22, resonance: 18 } as const;

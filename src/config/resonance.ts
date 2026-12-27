@@ -4,6 +4,7 @@ export const paths = ["blade", "star", "shade"] as const;
 export type Path = typeof paths[number];
 export type Ranks = Record<Path, number>;
 export const maxRank = 4;
+export const expeditionRankGain = 2;
 export const rankSymbols = ["—", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ"];
 
 // 正式出勤的三张开局卡各代表一条路线。后续换技能不撤销已获得的共鸣。

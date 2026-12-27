@@ -13,9 +13,8 @@ function build(...picks: Path[]) {
   run.choose(run.offerId, { id: "dash" });
   for (const pick of picks) {
     run.clear(run.stage);
-    run.choose(run.offerId,"gold");
-    expect(run.attune(run.offerId,pick)).toBe(true);
-    run.depart(run.offerId);
+    run.rewards = [pick];
+    expect(run.choose(run.offerId,pick)).toBe(true);
   }
   run.slots[0] = { id: "shield", level: 1, remaining: 0, total: 0 };
   run.slots[1] = { id: "dash", level: 3, mutation: "a", remaining: 0, total: 0 };
@@ -42,7 +41,7 @@ function build(...picks: Path[]) {
   return { c, run, step, targets, hits, flash, combo, origin, effects: c.skills.resonance };
 }
 
-it("初始技能三条路线各一，后续奖励一次一阶，交换、刷新和旧报价不重复授予", () => {
+it("初始技能三条路线各一，正式奖励一次两阶，交换、刷新和旧报价不重复授予", () => {
   for (const random of [0,0.42,0.99]) {
     const r = new ExpeditionRun("garden",() => random);
     expect(r.choices.map(id => affinity[id])).toEqual(paths);
@@ -50,17 +49,18 @@ it("初始技能三条路线各一，后续奖励一次一阶，交换、刷新�
     expect(r.ranks).toEqual({ blade:1,star:0,shade:0 });
     r.clear(1);
     const old = r.offerId;
-    r.choose(old,"gold");
-    expect(r.attune(old,"blade")).toBe(false);
-    const offer = r.offerId;
-    expect(r.attune(offer,"blade")).toBe(true);
-    expect(r.attune(offer,"star")).toBe(false);
+    r.rewards = ["blade", "star", "gold"];
+    expect(r.choose(old,"blade")).toBe(true);
+    expect(r.choose(old,"star")).toBe(false);
+    expect(r.choose(old,"gold")).toBe(false);
+    r.openRestShop();
+    r.gold = 100;
     expect(r.stats.value.haste).toBeCloseTo(1.18);
     r.refresh(r.offerId); r.swap();
-    expect(r.attune(r.offerId,"shade")).toBe(false);
-    r.depart(r.offerId);
+    expect(r.choose(r.offerId,"shade")).toBe(false);
+    r.closeShop(r.offerId);
     r.resetEncounter();
-    expect(r.ranks).toEqual({ blade:2,star:0,shade:0 });
+    expect(r.ranks).toEqual({ blade:3,star:0,shade:0 });
     expect(new ExpeditionRun().ranks.blade).toBe(0);
   }
 });
@@ -144,4 +144,19 @@ it("回闪只回充冷却最短技能的一次，不重复补满双闪", () => {
   expect(run.slots[0]?.remaining).toBe(2);
   expect(run.slots[1]).toMatchObject({ remaining:3.5,charges:1 });
   expect(c.skills.resonance.notice).not.toContain("回闪");
+});
+
+it("五次正式奖励预览与实扣阶数一致，满阶退池，重试保留联动", () => {
+  const run = new ExpeditionRun("garden", () => 0.99);
+  run.choose(run.offerId,{ id:run.choices[0] });
+  for (const [stage,path,current,target] of [[1,"blade",1,3],[2,"blade",3,4],[3,"star",0,2],[4,"star",2,4],[5,"shade",0,2]] as const) {
+    expect(run.clear(stage)).toBe(true);
+    if (stage >= 3) expect(run.rewards).not.toContain("blade");
+    if (stage === 5) expect(run.rewards).not.toContain("star");
+    expect(run.previewResonance(path)).toEqual({current,target});
+    expect(run.choose(run.offerId,path)).toBe(true);
+    expect(run.ranks[path]).toBe(target);
+  }
+  expect(run.phase).toBe("boss");
+  expect(linked(run.startBossAttempt().ranks,"cycle")).toBe(true);
 });

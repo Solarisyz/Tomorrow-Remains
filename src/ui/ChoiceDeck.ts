@@ -88,7 +88,7 @@ function wrap(text: string, limit: number) {
 
 export function drawDeck(
   scene: Phaser.Scene, box: Phaser.GameObjects.Container, title: string, subtitle: string,
-  summary: string, cards: ChoiceCard[], accept: (fn: () => void) => void, back?: () => void,
+  cards: ChoiceCard[], accept: (fn: () => void) => void, back?: () => void,
 ) {
   const text = (x: number, y: number, msg: string, size: number, color: string, bold = false) =>
     scene.add.text(x, y, msg, {
@@ -96,12 +96,12 @@ export function drawDeck(
       fontStyle: bold ? "bold" : "normal", align: "center", lineSpacing: 5, resolution: 2,
     }).setOrigin(0.5);
   const panel = scene.add.graphics().fillStyle(0x082574,1).fillRect(-640,-360,1280,720);
-  panel.fillStyle(blue).fillRect(-640,-360,1280,129).fillRect(-640,236,1280,124);
+  panel.fillStyle(blue).fillRect(-640,-360,1280,129);
+  if (back) panel.fillRect(-640,236,1280,124);
   crane(panel,-233,-290,1.2);
   stripes(panel,212,-306,34,orange);
   box.add([scene.add.rectangle(0,0,1280,720,0x041122,0.35).setInteractive().setScrollFactor(0), panel,
-    text(0,-298,title,32,"#f2fcff",true), text(0,-255,subtitle,17,"#f1f8ff"),
-    text(0,264,summary,16,"#c6e6f0")]);
+    text(0,-298,title,32,"#f2fcff",true), text(0,-255,subtitle,17,"#f1f8ff")]);
   slash(box,-220,-275,402);
   cards.forEach((card, i) => {
     const x = (i - (cards.length-1)/2) * 346;
@@ -131,7 +131,8 @@ export function drawDeck(
     for (const [label, h] of [[body,76],[note,48]] as const) {
       label.setScale(Math.min(1, 282 / label.width, h / label.height));
     }
-    const root = scene.add.container(x, 4, [pad,border,seal,text(0,-188,card.label,15,ink,true),
+    const cardY = back ? 4 : 36;
+    const root = scene.add.container(x, cardY, [pad,border,seal,text(0,-188,card.label,15,ink,true),
       text(0,-4,card.name,25,"#ffffff",true),body,note,action,caption]).setScrollFactor(0);
     if (card.rank) {
       for (let j=0; j<4; j++) {
@@ -144,7 +145,7 @@ export function drawDeck(
     if (card.tone === "mutation") slash(root,-140,104,265,color);
     const select = card.select;
     if (select) bind(pad, () => accept(select), over => {
-      root.y = over ? -3 : 4;
+      root.y = cardY - (over ? 7 : 0);
       pad.setStrokeStyle(over ? 2 : 1,color,over ? 1 : 0.66).setFillStyle(over ? 0x1649b1 : 0x082776);
       action.setFillStyle(color,over ? 1 : 0.13);
       caption.setColor(over ? "#081a2e" : ink);

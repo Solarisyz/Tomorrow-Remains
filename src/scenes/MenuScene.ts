@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { storyTextures, textures } from "../core/assets";
-import { action, barcode, blue, crane, ink, orange, slash, stripes, type, white } from "../ui/Skyline";
+import { action, barcode, blue, crane, orange, slash, stripes, white } from "../ui/Skyline";
 import { sceneKeys } from "./sceneKeys";
 
 export class MenuScene extends Phaser.Scene {
@@ -33,29 +33,11 @@ export class MenuScene extends Phaser.Scene {
       logo.add(text);
     }
     const entries = this.add.container(0,0);
-    const showMain = () => {
-      entries.removeAll(true);
-      entries.add([
-        action(this,267,425,344,"第一章入口",showChapter,"blue",61),
-        action(this,240,504,344,"进入训练营",() => this.scene.start(sceneKeys.game,{}),"white",61),
-      ]);
-      slash(entries,154,422,304);
-    };
-    const showChapter = () => {
-      entries.removeAll(true);
-      entries.add(type(this,265,342,"第一章    /    晴空下的异响",19,ink));
-      const choices = [
-        ["播放第一章序幕",sceneKeys.story,{}],
-        ["空中庭院调查 · 日耀广场",sceneKeys.skyGarden,{stage:0}],
-        ["直达教学楼休息站",sceneKeys.floatingSchool,{stage:"entrance"}],
-        ["直达稳定区",sceneKeys.floatingSchool,{stage:"stable"}],
-      ] as const;
-      choices.forEach(([name,key,data],i) =>
-        entries.add(action(this,278-i*15,398+i*62,374,name,() => this.scene.start(key,data),i ? "white" : "orange")));
-      entries.add(action(this,205,663,260,"返回主菜单",showMain));
-      slash(entries,156,395,300);
-    };
-    showMain();
+    entries.add([
+      action(this,267,425,344,"开始游戏",() => this.scene.start(sceneKeys.story,{}),"blue",61),
+      action(this,240,504,344,"进入训练营",() => this.scene.start(sceneKeys.game,{}),"white",61),
+    ]);
+    slash(entries,154,422,304);
     slash(logo,20,115,480);
   }
 }

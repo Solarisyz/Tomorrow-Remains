@@ -1,13 +1,13 @@
 import type Phaser from "phaser";
-import { attributes, coins, goods, skills, skillIntro, skillDescription, skillName, type Level, type Mutation, type Attribute, type Good, type Skill } from "../config/build";
-import { affinity, maxRank, paths, rankSymbols, rankText, resonance } from "../config/resonance";
+import { attributes, coins, goods, skills, skillIntro, skillDescription, skillName, type Level, type Mutation, type Good, type Skill } from "../config/build";
+import { affinity, maxRank, rankSymbols, resonance } from "../config/resonance";
 import { drawShop } from "./Shop";
 import { action, type } from "./Skyline";
 import { drawDeck, type ChoiceCard } from "./ChoiceDeck";
 import { buildSheet, value } from "./BuildSheet";
 import { loadout } from "../upgrades/TrainingRun";
 import { sceneKeys } from "../scenes/sceneKeys";
-import type { RunState } from "../upgrades/RunState";
+import { isPath, isSkill, type RunState } from "../upgrades/RunState";
 
 type Option = [string, () => void];
 
@@ -42,11 +42,10 @@ export class BuildPanel {
     items.forEach(([label,fn],i) => box.add(action(scene,640,360+i*70,806,label,
       () => this.accept(box,fn),i === items.length-1 ? "blue" : "white")));
   }
-  private summary(showGold = true) {
-    const { hp, gold, slots } = this.run;
+  private shopSummary() {
+    const { hp, slots } = this.run;
     const equipped = slots.map((s,i) => (i ? "E  " : "Q  ") + (s ? skillName(s) + " Lv." + s.level : "空"));
-    return ["生命 "+hp.state.current+"/"+hp.state.max, showGold ? "金币 "+gold : "", ...equipped]
-      .filter(Boolean).join("     ");
+    return ["生命 "+hp.state.current+"/"+hp.state.max, ...equipped].join("     ");
   }
   private describe(id: Skill, level: Level, mutation?: Mutation) {
     const cd = this.run.cooldown(id, level);
@@ -56,28 +55,39 @@ export class BuildPanel {
   private deck(title: string, subtitle: string, cards: ChoiceCard[], back?: () => void) {
     this.hide();
     const box = this.box = this.scene.add.container(640,360).setDepth(45).setScrollFactor(0);
-    drawDeck(this.scene, box, title, subtitle, this.summary(), cards, fn => this.accept(box,fn), back);
+    drawDeck(this.scene, box, title, subtitle, cards, fn => this.accept(box,fn), back);
   }
 
   select(item?: "chip" | "ticket") {
+    const r = this.run;
+    const opening = r.phase === "opening";
+    const cards = this.skillCards(r.choices, item);
+    this.deck(item ? "确认购买 · " + goods[item][1] + " 金币" : "选择初始技能",
+      opening ? "免费携带一项技能和对应的共鸣出勤，换技能后共鸣保留" : "选择一张卡片，返回不会刷新候选",
+      cards, opening ? undefined : () => this.shop());
+  }
+
+  private finish() {
+    this.hide();
+    this.proceed();
+  }
+
+  private skillCards(ids: Skill[], item?: "chip" | "ticket") {
     const r = this.run, token = r.offerId;
     const opening = r.phase === "opening";
-    const back = () => item ? this.shop() : this.reward();
+    const back = () => item ? this.select(item) : this.reward();
     const cards: ChoiceCard[] = [];
-    for (const id of r.choices) {
+    for (const id of ids) {
       const old = r.slots.find(s => s?.id === id);
       if (item === "chip" && (!old || old.level === 3)) continue;
       const commit = (slot?: number, mutation?: Mutation) => {
         const choice = { id, slot, mutation };
         if (item ? r.buy(token, item, choice) : r.choose(token, choice)) {
-          if (opening) {
-            this.hide();
-            this.proceed();
-          } else if (item) this.shop("购买成功    /    −"+goods[item][1]+" 金币");
-          else this.attune();
+          if (item) this.shop("购买成功    /    −"+goods[item][1]+" 金币");
+          else this.finish();
         }
       };
-      const cancel: Option = ["返回", () => this.select(item)];
+      const cancel: Option = ["返回", back];
       const spec = skills[id], path = affinity[id], route = resonance[path];
       const cd = (lv: Level) => r.cooldown(id, lv).toFixed(1) + "s";
       const common = { icon: id, tone: path, name: spec.name };
@@ -90,7 +100,7 @@ export class BuildPanel {
               ...common, tone: "mutation", name: spec[key][0], label: "分支 " + key.toUpperCase(),
               body: spec[key][1], note: spec.name + "  Lv.3    冷却 " + cd(3),
               action: "确认突变", select: () => commit(undefined,key),
-            })), () => this.select(item)) });
+            })), back) });
       } else if (old) {
         const next = old.level === 1 ? 2 : 3;
         cards.push({ ...common, label: "升级    Lv." + old.level + " → Lv." + next,
@@ -118,55 +128,38 @@ export class BuildPanel {
           } });
       }
     }
-    this.deck(opening ? "选择初始技能" : item ? "确认购买 · " + goods[item][1] + " 金币" : "选择技能",
-      opening ? "免费携带一项技能和对应的共鸣出勤，换技能后共鸣保留" : "选择一张卡片，返回不会刷新候选",
-      cards, opening ? undefined : back);
+    return cards;
   }
 
   reward() {
     const r = this.run, token = r.offerId;
-    const attrs: ChoiceCard[] = r.attrs.map(k => {
+    const cards = r.rewards.map((id): ChoiceCard => {
+      if (id === "gold") return {
+        icon: "gold", tone: "gold", label: "补给金", name: "+" + coins.reward + " 金币",
+        body: r.gold + "  →  " + (r.gold + coins.reward) + " 金币", note: "可在休息站购买补给",
+        action: "领取金币", select: () => { if (r.choose(token,id)) this.finish(); },
+      };
+      if (isPath(id)) {
+        const spec = resonance[id];
+        const { current, target: rank } = r.previewResonance(id);
+        const unlocked = spec.tiers.slice(current,rank);
+        const name = unlocked.map(([title]) => title).join(" · ");
+        const body = unlocked.map(([,description]) => description).join("\n");
+        return { icon: id, tone: id, rank, name, body, label: "共鸣  /  " + spec.name + " " + rankSymbols[current] + " → " + rankSymbols[rank],
+          note: rank < maxRank ? "下一阶  ·  " + spec.tiers[rank][0] : "终阶共鸣",
+          action: "升至 " + spec.name + rankSymbols[rank], select: () => { if (r.choose(token,id)) this.finish(); } };
+      }
+      if (isSkill(id)) return this.skillCards([id])[0];
+      const k = id;
       const [name,n] = attributes[k];
       const before = r.stats.value[k], after = r.stats.preview({ [k]: n })[k];
-      return { icon: "attribute", tone: "attribute", name, label: "常驻强化",
+      return { icon: "attribute", tone: "attribute", name, label: "基础属性",
         body: value(k,before) + "  →  " + value(k,after),
         note: k === "hp" ? "立即恢复 " + n + " 点生命" : "本次出勤持续生效",
-        action: "提升" + name, select: () => { if (r.choose(token,k)) this.attune(); } };
-    });
-    const offers = r.choices.map(id => {
-      const slot = r.slots.find(s => s?.id === id);
-      return skills[id].name + (slot?.level === 3 ? " · 突变" : slot ? " · 升级" : "");
+        action: "提升" + name, select: () => { if (r.choose(token,k)) this.finish(); } };
     });
     this.deck("第 " + r.stage + " 阶段强化", (this.area?.name ?? "日曜广场") +
-      "  ·  基础金币 +" + coins.clear + "    /    三选一后额外获得一次共鸣", [
-      { icon: "wave", tone: "star", label: "技能卡", name: "技能构筑", body: offers.join("\n"),
-        note: "获得、升级或突变一项技能", action: "查看技能", select: () => this.select() },
-      { icon: "attribute", tone: "attribute", label: "属性卡", name: "基础强化",
-        body: r.attrs.map(k => attributes[k][0] + "  +" + value(k, r.stats.preview({ [k]: attributes[k][1] })[k] - r.stats.value[k])).join("\n"),
-        note: "选择一项属性永久提升至本局结束", action: "查看属性",
-        select: () => this.deck("选择属性", "数值已计入上限", attrs, () => this.reward()) },
-      { icon: "gold", tone: "gold", label: "补给金", name: "+" + coins.reward + " 金币",
-        body: r.gold + "  →  " + (r.gold + coins.reward) + " 金币", note: "可在休息站购买补给",
-        action: "领取金币", select: () => { if (r.choose(token,"gold")) this.attune(); } },
-    ]);
-  }
-
-  private attune() {
-    const r = this.run, token = r.offerId;
-    this.deck("选择共鸣", "当前  " + (rankText(r.ranks) || "未激活") + "    /    选择一条路线提升一阶",
-      paths.map(path => {
-        const spec = resonance[path], now = r.ranks[path];
-        const rank = Math.min(now+1,maxRank);
-        const [name,body] = spec.tiers[rank-1];
-        return { icon: path, tone: path, rank, name, body, label: spec.name + " " + rankSymbols[rank] + "    /    " + spec.hint,
-          note: rank < maxRank ? "下一阶  ·  " + spec.tiers[rank][0] : "终阶共鸣",
-          action: now === maxRank ? "已满阶" : "激活" + name,
-          select: now === maxRank ? undefined : () => {
-            if (!r.attune(token,path) || !r.depart(r.offerId)) return;
-            this.hide();
-            this.proceed();
-          } };
-      }));
+      "  ·  基础金币 +" + coins.clear + "    /    任选一张奖励卡", cards);
   }
 
   stats(back: () => void) {
@@ -182,13 +175,13 @@ export class BuildPanel {
   }
 
   shop(notice = "") {
-    if (!this.area?.restHint || this.run.phase !== "shop" || this.run.canAttune) return;
+    if (!this.area?.restHint || this.run.phase !== "shop") return;
     this.hide();
     const r = this.run, token = r.offerId;
     const box = this.box = this.scene.add.container(0,0).setDepth(45).setScrollFactor(0);
     drawShop(this.scene,box,r,{
       title: this.area.name,
-      summary: this.summary(false),
+      summary: this.shopSummary(),
       notice: notice || this.area.restHint,
       exitLabel: "关闭休息站",
       buy: (item: Good) => this.accept(box,() => {
